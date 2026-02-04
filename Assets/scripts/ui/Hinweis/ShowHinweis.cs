@@ -7,7 +7,7 @@ public class ShowHinweis : DistanceCheck
     [SerializeField] private HinweisManager hinweismanager;
     [SerializeField] private HinweisDetail hinweiscode;
 
-    [SerializeField] private GameObject production;
+    [SerializeField] private AlmaFollow _alma;
 
 
     private bool isenergyget;
@@ -31,13 +31,14 @@ public class ShowHinweis : DistanceCheck
             batterymanager.GetHinweisEnergy();
             isenergyget = true;
         }
-        production.SetActive(true);
+
+        _alma.RequestEnterView();
     }
 
     protected override void OnExitRadius()
     {
         hinweismanager.Reset();
-        production.SetActive(false);
+        _alma.RequestLeaveView();
     }
 
     protected override void OnInsideRadiusUpdate()

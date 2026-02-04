@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -40,8 +41,11 @@ public class DragHand : MonoBehaviour {
 
     void Update() {
         if (!trigglecheck.handConnect) {
-            if (Input.GetMouseButtonDown((int)_hand)) _state = State.Dragging;
-            if (Input.GetMouseButtonUp((int)_hand)) {
+            bool down = Input.GetMouseButtonDown((int)_hand) || (_hand== Hand.Left ? Raumkapsel.VR.Input.GetLeftGripPressed() : Raumkapsel.VR.Input.GetRightGripPressed());
+            bool up = Input.GetMouseButtonUp((int)_hand) || (_hand == Hand.Left ? Raumkapsel.VR.Input.GetLeftGripReleased() : Raumkapsel.VR.Input.GetRightGripReleased());
+
+            if (down) _state = State.Dragging;
+            if (up) {
                 if (trigglecheck.CheckConnect().isConnected) {
                     handanim.SetTrigger("IsCatched");
                     _state = State.Connected;
@@ -77,12 +81,20 @@ public class DragHand : MonoBehaviour {
 
     private void _drag() {
         Camera cam = Camera.main;
+        Vector3 offset = Vector3.zero;
 
-        Vector3 mousePos = Input.mousePosition;
-        mousePos.z = Vector3.Distance(cam.transform.position, center.position);
-        Vector3 targetPos = cam.ScreenToWorldPoint(mousePos);
-
-        Vector3 offset = targetPos - center.position;
+        if (Raumkapsel.VR.Configuration.IsVrActive()) {
+            Vector3 delta = Raumkapsel.VR.Input.GetHandDelta(_hand == Hand.Left ? Raumkapsel.VR.Input.LeftHand : Raumkapsel.VR.Input.RightHand);
+            delta *= 2.0f;
+            Vector3 targetPos = transform.position + delta;
+            offset = targetPos - center.position;
+        }
+        else {
+            Vector3 mousePos = Input.mousePosition;
+            mousePos.z = Vector3.Distance(cam.transform.position, center.position);
+            Vector3 targetPos = cam.ScreenToWorldPoint(mousePos);
+            offset = targetPos - center.position;
+        }
 
         if (offset.magnitude > radius)
             offset = offset.normalized * radius;

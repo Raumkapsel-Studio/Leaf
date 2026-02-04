@@ -29,6 +29,10 @@ public class ToolStaub : MonoBehaviour
 
             LegOut();
         }
+
+        if (Leave.Tools.GetToolPressed(Leave.Tool.EmptyStart) || Leave.Tools.GetToolPressed(Leave.Tool.EmptyEnd)) {
+            LegIn();
+        }
     }
 
     public void LegOut()

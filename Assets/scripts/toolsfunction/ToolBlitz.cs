@@ -29,6 +29,10 @@ public class ToolBlitz : MonoBehaviour
 
             BlitzOut();
         }
+
+        if (Leave.Tools.GetToolPressed(Leave.Tool.EmptyStart) || Leave.Tools.GetToolPressed(Leave.Tool.EmptyEnd)) {
+            BlitzIn();
+        }
     }
 
     public void BlitzOut()

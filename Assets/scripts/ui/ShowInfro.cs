@@ -7,7 +7,7 @@ public class ShowInfro : DistanceCheck
     [SerializeField] private GameObject Infropannel;
     [SerializeField] private GameObject targetpannel;
 
-    [SerializeField] private GameObject production;
+    [SerializeField] private AlmaFollow _alma;
 
 
     private bool isenergyget;
@@ -27,7 +27,7 @@ public class ShowInfro : DistanceCheck
         Infropannel.SetActive(false);
         targetpannel.SetActive(true);
 
-        production.SetActive(true);
+        _alma.RequestEnterView();
     }
 
     protected override void OnExitRadius()
@@ -37,7 +37,7 @@ public class ShowInfro : DistanceCheck
         Infropannel.SetActive(false);
         targetpannel.SetActive(false);
 
-        production.SetActive(false);
+        _alma.RequestLeaveView();
     }
 
     protected override void OnInsideRadiusUpdate()

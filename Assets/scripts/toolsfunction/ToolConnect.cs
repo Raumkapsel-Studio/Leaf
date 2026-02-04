@@ -38,6 +38,10 @@ public class ToolConnect : MonoBehaviour
 
             ArmOut();
         }
+
+        if (Leave.Tools.GetToolPressed(Leave.Tool.EmptyStart) || Leave.Tools.GetToolPressed(Leave.Tool.EmptyEnd)) {
+            ArmIn();
+        }
     }
 
     public void ArmOut()

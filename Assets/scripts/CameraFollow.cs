@@ -47,7 +47,7 @@ public class CameraFollow : MonoBehaviour
             transform.LookAt(target.position + Vector3.up * height * 0.5f);
 
             // --- 鼠标滚轮控制相机距离 ---
-            float scroll = InputControls.ZoomView();
+            float scroll = InputControls.ZoomView() * (Time.deltaTime * 4.0f);
             if (Mathf.Abs(scroll) > 0.01f)
             {
                 distance -= scroll * zoomSpeed;

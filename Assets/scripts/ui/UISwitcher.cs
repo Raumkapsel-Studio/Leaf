@@ -1,22 +1,17 @@
 using UnityEngine;
 
 
-public class ToolSwitcher : MonoBehaviour
-{
+public class ToolSwitcher : MonoBehaviour {
     [SerializeField] private GameObject Toolpanel;
 
     [SerializeField] private GameObject hinweispanel;
     [SerializeField] private GameObject brokenpanel;
     [SerializeField] private GameObject Infropanel;
 
-    [SerializeField] private GameObject production;
+    [SerializeField] private AlmaFollow _alma;
 
-
-
-    void Update()
-    {
-        if (InputControls.ToggleInfoPanel())
-        {
+    void Update() {
+        if (InputControls.ToggleInfoPanel()) {
             if (hinweispanel.activeSelf || brokenpanel.activeSelf)
                 return;
 
@@ -24,23 +19,16 @@ public class ToolSwitcher : MonoBehaviour
         }
     }
 
-    private void SwitchTool()
-    {
+    private void SwitchTool() {
         Toolpanel.SetActive(!Toolpanel.activeSelf);
     }
 
-    private void SwitchAlmaPanel()
-    {
+    private void SwitchAlmaPanel() {
         Infropanel.SetActive(!Infropanel.activeSelf);
 
-        if(Infropanel.activeSelf)
-        {
-            production.SetActive(true);
-        }
+        if (Infropanel.activeSelf)
+            _alma.RequestEnterView();
         else
-        {
-            production.SetActive(false);
-        }
-
+            _alma.RequestLeaveView();
     }
 }
