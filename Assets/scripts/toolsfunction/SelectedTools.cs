@@ -45,24 +45,24 @@ public class SelectTools : MonoBehaviour
         currentSelected = clickedBtn;
     }
 
-    public void SelectedButton(Button currentButton)
-    {
-        if (currentSelected == currentButton)
-        {
-            StartCoroutine(ScaleSmooth(currentButton.transform, normalScale));
-            currentSelected = null;
-            return;
-        }
+    public void SelectedButton(Button currentButton) {
+        if (currentButton == currentSelected) return;
+        StopAllCoroutines();
 
-        foreach (Button btn in buttons)
-        {
+        //if (currentSelected == currentButton)
+        //{
+        //    StartCoroutine(ScaleSmooth(currentButton.transform, normalScale));
+        //    currentSelected = null;
+        //    return;
+        //}
+
+        foreach (Button btn in buttons) {
             if (btn != currentButton)
-            {
                 StartCoroutine(ScaleSmooth(btn.transform, normalScale));
-            }
+            else 
+                StartCoroutine(ScaleSmooth(btn.transform, selectedScale));
         }
 
-        StartCoroutine(ScaleSmooth(currentButton.transform, selectedScale));
         currentSelected = currentButton;
     }
 

@@ -6,6 +6,7 @@ public class AlmaFollow : MonoBehaviour {
     
     [SerializeField] private Transform _target;
     [SerializeField] private GameObject _projection;
+    [SerializeField] private GameObject _almaVisual;
 
     enum Position {
         Onscreen,
@@ -17,9 +18,12 @@ public class AlmaFollow : MonoBehaviour {
 
     private void Start() {
         _targetOnscreenPosition = _target.localPosition;
-        _targetOffscreenPosition = _targetOnscreenPosition + new Vector3(0f, -25f, 0f);
+        _targetOffscreenPosition = _targetOnscreenPosition + new Vector3(0f, -15f, 0f);
+
+        // start disabled
         _target.localPosition = _targetOffscreenPosition;
         _projection.SetActive(false);
+        _almaVisual.SetActive(false);
     }
 
     public void RequestEnterView() {
@@ -37,13 +41,14 @@ public class AlmaFollow : MonoBehaviour {
 
         Vector3 toLocal = wanted == Position.Onscreen ? _targetOnscreenPosition : _targetOffscreenPosition;
         Vector3 fromLocal = _target.localPosition;
-        float duration = Vector3.Distance(fromLocal, toLocal) / 10f;
+        float duration = Vector3.Distance(fromLocal, toLocal) / 15f;
         float time = 0.0f;
 
         if (wanted == Position.Offscreen)
             _projection.SetActive(false);
-        else 
-            gameObject.SetActive(true);
+
+        if (wanted == Position.Onscreen)
+            _almaVisual.SetActive(true);
 
         while (time <= duration) {
             time += Time.deltaTime;
@@ -57,7 +62,8 @@ public class AlmaFollow : MonoBehaviour {
         if (wanted == Position.Onscreen)
             _projection.SetActive(true);
 
-        gameObject.SetActive(wanted == Position.Onscreen);
+        if (wanted == Position.Offscreen)
+            _almaVisual.SetActive(false);
     }
 
 

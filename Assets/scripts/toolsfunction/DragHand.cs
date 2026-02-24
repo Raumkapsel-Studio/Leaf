@@ -50,6 +50,7 @@ public class DragHand : MonoBehaviour {
                     handanim.SetTrigger("IsCatched");
                     _state = State.Connected;
                     _connectionInfo = trigglecheck.CheckConnect();
+                    GetComponent<AudioSource>().Play();
                 }
                 else {
                     handanim.SetTrigger("IsGrapping");
@@ -85,7 +86,7 @@ public class DragHand : MonoBehaviour {
 
         if (Raumkapsel.VR.Configuration.IsVrActive()) {
             Vector3 delta = Raumkapsel.VR.Input.GetHandDelta(_hand == Hand.Left ? Raumkapsel.VR.Input.LeftHand : Raumkapsel.VR.Input.RightHand);
-            delta *= 2.0f;
+            delta *= 4.0f;
             Vector3 targetPos = transform.position + delta;
             offset = targetPos - center.position;
         }

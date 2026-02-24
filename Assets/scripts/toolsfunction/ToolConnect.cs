@@ -51,9 +51,6 @@ public class ToolConnect : MonoBehaviour
 
         arm.SetActive(!arm.activeSelf);
 
-        AudioSource armsound = arm.GetComponent<AudioSource>();
-        armsound.Play();
-
         camerafollow.ToggleFocusMode();
         player.MoveChange();
     }
