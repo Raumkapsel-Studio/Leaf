@@ -79,6 +79,9 @@ public class BrokenStation : MonoBehaviour {
         if (linemerge != null)
             linemerge.play();
 
+        // play success sound
+        GetComponent<AudioSource>().Play();
+
         batterymanager.GetConnectEnergy();
         isconnected = true;
     }

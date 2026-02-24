@@ -46,6 +46,7 @@ public class DragHand : MonoBehaviour {
                     handanim.SetTrigger("IsCatched");
                     _state = State.Connected;
                     _connectionInfo = trigglecheck.CheckConnect();
+                    GetComponent<AudioSource>().Play();
                 }
                 else {
                     handanim.SetTrigger("IsGrapping");
