@@ -4,11 +4,13 @@ namespace Leave {
 
     public enum Tool {
         _Min,
+        EmptyStart,
         //Uv,
         Staub,
         Blitz,
         Arms,
         //Sett,
+        EmptyEnd,
         _Max,
     }
 
