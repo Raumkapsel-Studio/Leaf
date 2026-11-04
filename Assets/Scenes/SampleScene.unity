@@ -61171,6 +61171,7 @@ GameObject:
   - component: {fileID: 438807435}
   - component: {fileID: 438807434}
   - component: {fileID: 438807432}
+  - component: {fileID: 438807436}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -61187,9 +61188,9 @@ Transform:
   m_GameObject: {fileID: 438807429}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5.162349, y: 0.20949838, z: 1.1}
+  m_LocalPosition: {x: 5.167722, y: 0.20949838, z: 3.69}
   m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 543450653524520532}
   - {fileID: 159462127}
@@ -61374,6 +61375,27 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!95 &438807436
+Animator:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 438807429}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &439560398
 GameObject:
   m_ObjectHideFlags: 0
@@ -71390,6 +71412,10 @@ PrefabInstance:
     - target: {fileID: 3097293193289761001, guid: 6ce00df16b88b43d88ac5117df4472c0, type: 3}
       propertyPath: m_Layer
       value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3097293193289761001, guid: 6ce00df16b88b43d88ac5117df4472c0, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3262676444903087551, guid: 6ce00df16b88b43d88ac5117df4472c0, type: 3}
       propertyPath: m_Layer
@@ -130842,8 +130868,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
   m_LocalPosition: {x: 0, y: -0.28, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 2.56, y: 2.56, z: 2.56}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 1457017166}
   m_Father: {fileID: 438807430}
@@ -187139,6 +187165,7 @@ GameObject:
   - component: {fileID: 1457017166}
   - component: {fileID: 1457017168}
   - component: {fileID: 1457017167}
+  - component: {fileID: 1457017169}
   m_Layer: 0
   m_Name: Smoking spark
   m_TagString: Untagged
@@ -191958,6 +191985,27 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
+--- !u!95 &1457017169
+Animator:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1457017165}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &1462579206
 GameObject:
   m_ObjectHideFlags: 0
@@ -235703,6 +235751,59 @@ MonoBehaviour:
   targetLine: {fileID: 1933975323}
   capsuleRadius: 0.1
   isTrigger: 1
+--- !u!1 &1934253178
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1934253180}
+  - component: {fileID: 1934253179}
+  m_Layer: 0
+  m_Name: Timeline
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!320 &1934253179
+PlayableDirector:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1934253178}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_PlayableAsset: {fileID: 11400000, guid: 2368d5a6ce37846099c26a07e0fe4f0f, type: 2}
+  m_InitialState: 1
+  m_WrapMode: 2
+  m_DirectorUpdateMode: 1
+  m_InitialTime: 0
+  m_SceneBindings:
+  - key: {fileID: 3773386224196329745, guid: 2368d5a6ce37846099c26a07e0fe4f0f, type: 2}
+    value: {fileID: 438807436}
+  - key: {fileID: -225580490090665235, guid: 2368d5a6ce37846099c26a07e0fe4f0f, type: 2}
+    value: {fileID: 1457017169}
+  m_ExposedReferences:
+    m_References: []
+--- !u!4 &1934253180
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1934253178}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 5.1623497, y: 0.06949854, z: 1.1000001}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1935383006
 GameObject:
   m_ObjectHideFlags: 0
@@ -305988,7 +306089,7 @@ Transform:
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 8879528566629580490}
   - {fileID: 8091132604066320767}
@@ -306329,6 +306430,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 543450653524520532}
+  - component: {fileID: 919132149338617071}
   m_Layer: 0
   m_Name: ufo
   m_TagString: Untagged
@@ -306336,6 +306438,27 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!95 &919132149338617071
+Animator:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149338617070}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!4 &942575669899329827
 Transform:
   m_ObjectHideFlags: 0
@@ -310902,3 +311025,4 @@ SceneRoots:
   - {fileID: 1037268202}
   - {fileID: 842085682}
   - {fileID: 230523062}
+  - {fileID: 1934253180}

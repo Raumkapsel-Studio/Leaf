@@ -31,6 +31,7 @@ public class ConnectManager : MonoBehaviour
 
                 currentstation.BrokenRepair();
                 //connecttime.ConnectPanelClose();
+                //handanimation
             }
         }
     }
