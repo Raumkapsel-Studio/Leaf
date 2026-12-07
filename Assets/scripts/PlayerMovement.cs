@@ -1,17 +1,19 @@
 using UnityEngine;
 using System.Collections;
-using System.Collections.Generic;
+
 
 
 public class PlayerMovement : MonoBehaviour {
     [SerializeField] private float rotationSpeed = 100f;
     [SerializeField] private float forwardSpeed = 5f;
+    [SerializeField] private float verticalSpeed = 4f;
     [SerializeField] private float miniSpeed = 1f;
     [SerializeField] private float tiltAngle = 35f;
     [SerializeField] private float tiltSmooth = 5f;
 
     [SerializeField] private GameObject backwardicon;
     [SerializeField] private GameObject smoke;
+    [SerializeField] private ToolConnect repairTool;
 
     [Header("Audio Settings")]
     [SerializeField] private AudioSource raumshipsound;
@@ -19,10 +21,8 @@ public class PlayerMovement : MonoBehaviour {
     private BatteryManager batterymanager;
 
     private bool isMoving = false;
-    private float targetTiltX = 0f;
-
-    private bool moveallowed = true;
-
+    private float flightSpeed;
+    private float climbSpeed;
 
     private static PlayerMovement _player;
 
@@ -32,110 +32,88 @@ public class PlayerMovement : MonoBehaviour {
     {
         _player = this;
         batterymanager = FindAnyObjectByType<BatteryManager>();
+        if (Raumkapsel.VR.Configuration.IsVrActive())
+            transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
     }
 
-    public void MoveChange()
+    private void Update()
     {
-        moveallowed = !moveallowed;
-    }
-
-    public void MoveContinue()
-    {
-        moveallowed = true;
-    }
-
-    void Update()
-    {
-        if (!moveallowed) return;
-
-        float horizontal = InputControls.NavigateHorizontal(); // A / D
-        float vertical = InputControls.NavigateVertical();    // W / S
-
-        // --- 左右旋转（Yaw） ---
-        transform.Rotate(Vector3.up, horizontal * rotationSpeed * Time.deltaTime);
-
-        bool isPressingMoveKey = false;
-
-        // --- W/S 控制 X 轴倾斜旋转 ---
-        if (vertical > 0.1f)        // W
+        float deltaTime = Time.deltaTime;
+        float throttle;
+        float climb = 0f;
+        bool vr = Raumkapsel.VR.Configuration.IsVrActive();
+        if (vr)
         {
-            targetTiltX = -tiltAngle;
-        }
-        else if (vertical < -0.1f)  // S
-        {
-            targetTiltX = tiltAngle;
-        }
-        else
-        {
-            targetTiltX = 0f;       // 松开回正
-        }
-
-        // 平滑旋转到目标角度
-        float currentX = transform.localEulerAngles.x;
-
-        // 处理 360° → -180~180°
-        if (currentX > 180f) currentX -= 360f;
-
-        float newX = Mathf.Lerp(currentX, targetTiltX, Time.deltaTime * tiltSmooth);
-
-        transform.localRotation = Quaternion.Euler(newX, transform.localEulerAngles.y, 0f);
-
-        // --- 按 Space 键向前移动 ---
-        if (InputControls.Move() > 0.01f) {
-            Vector3 direction;
-
-            if (InputControls.InvertMove()) {
-                direction = Vector3.back;
-                if(backwardicon != null)                
-                    backwardicon.SetActive(true); 
-            }
-            else {
-                direction = Vector3.forward;
+            if (IsFlightHeldForTool())
+            {
+                flightSpeed = 0f;
+                climbSpeed = 0f;
+                SetEnginesRunning(false);
                 if (backwardicon != null)
                     backwardicon.SetActive(false);
+                return;
             }
 
-            // respect (trigger-axis defined) input speed
-            direction *= InputControls.Move();
-
-            if (batterymanager.IsLowBattery()) {
-                transform.Translate(direction * miniSpeed * Time.deltaTime, Space.Self);
-            }
-            else {
-                transform.Translate(direction * forwardSpeed * Time.deltaTime, Space.Self);
-            }
-
-            isPressingMoveKey = true;
-        }
-
-        if (isPressingMoveKey)
-        {
-            if (!isMoving)
-            {
-                if (raumshipsound != null)
-                    raumshipsound.Play();
-
-                batterymanager.UseBattery();
-                //smoke.SetActive(true);
-
-                isMoving = true;
-            }
+            throttle = InputControls.VrThrottle();
+            Vector2 stick = InputControls.FlightStick();
+            climb = stick.y;
+            float stickTurn = stick.x * rotationSpeed * deltaTime;
+            transform.rotation = Quaternion.AngleAxis(stickTurn, Vector3.up) * transform.rotation;
         }
         else
         {
-            if (isMoving)
-            {
-                if (raumshipsound != null)
-                    raumshipsound.Stop();
-
-                batterymanager.StopBattery();
-                //smoke.SetActive(false);
-
-                isMoving = false;
-            }
+            SteerWithKeyboard(deltaTime);
+            throttle = InputControls.KeyboardThrottle();
         }
+
+        float maxSpeed = batterymanager != null && batterymanager.IsLowBattery() ? miniSpeed : forwardSpeed;
+        float requestedSpeed = throttle * maxSpeed * (throttle < 0f ? 0.5f : 1f);
+        float response = Mathf.Abs(requestedSpeed) > Mathf.Abs(flightSpeed) && requestedSpeed * flightSpeed >= 0f
+            ? 9f : 18f;
+        if (vr && throttle == 0f)
+            response = 32f;
+        flightSpeed = Mathf.MoveTowards(flightSpeed, requestedSpeed, response * deltaTime);
+        float requestedClimb = climb * verticalSpeed;
+        float climbResponse = Mathf.Abs(requestedClimb) > Mathf.Abs(climbSpeed) &&
+            requestedClimb * climbSpeed >= 0f ? 9f : 18f;
+        climbSpeed = Mathf.MoveTowards(climbSpeed, requestedClimb, climbResponse * deltaTime);
+        transform.position += (transform.forward * flightSpeed + Vector3.up * climbSpeed) * deltaTime;
+
+        SetEnginesRunning(Mathf.Abs(throttle) > 0.01f || Mathf.Abs(climb) > 0.01f);
+        if (backwardicon != null)
+            backwardicon.SetActive(flightSpeed < -0.01f);
     }
 
+    private bool IsFlightHeldForTool() =>
+        Raumkapsel.VR.Configuration.IsVrActive() && repairTool != null && repairTool.ArmsDeployed &&
+        Raumkapsel.VR.Input.GetLeftGrip();
+
+    private void SteerWithKeyboard(float deltaTime)
+    {
+        float yaw = transform.localEulerAngles.y + InputControls.NavigateHorizontal() * rotationSpeed * deltaTime;
+        float currentPitch = Mathf.DeltaAngle(0f, transform.localEulerAngles.x);
+        float targetPitch = -InputControls.NavigateVertical() * tiltAngle;
+        float pitch = Mathf.Lerp(currentPitch, targetPitch, 1f - Mathf.Exp(-tiltSmooth * deltaTime));
+        transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
+    }
+
+    private void SetEnginesRunning(bool running)
+    {
+        if (isMoving == running)
+            return;
+
+        isMoving = running;
+        if (running)
+        {
+            raumshipsound?.Play();
+            batterymanager?.UseBattery();
+        }
+        else
+        {
+            raumshipsound?.Stop();
+            batterymanager?.StopBattery();
+        }
+    }
     public IEnumerator SpeedBoost(float boostDistance, float boostDuration)
     {
         float elapsed = 0f;
@@ -147,6 +125,9 @@ public class PlayerMovement : MonoBehaviour {
 
         while (elapsed < boostDuration)
         {
+            if (IsFlightHeldForTool())
+                yield break;
+
             elapsed += Time.deltaTime;
 
             // 平滑移动（可改成 SmoothStep 或曲线）

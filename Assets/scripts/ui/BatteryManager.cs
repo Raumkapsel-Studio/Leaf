@@ -7,6 +7,7 @@ public class BatteryManager : MonoBehaviour
     [SerializeField] private Slider batterySlider;
 
     [Header("Settings")]
+    [SerializeField] private bool batteryEnabled;
     [SerializeField] private float drainSpeed = 0.2f;
     [SerializeField] private float lineengry = 0.05f;
     [SerializeField] private float hinweisengry = 0.1f;
@@ -17,9 +18,29 @@ public class BatteryManager : MonoBehaviour
     [Header("Buss")]
     [SerializeField] private GameObject Bussicon;
 
+    private void Awake()
+    {
+        if (batteryEnabled)
+            return;
+
+        if (batterySlider != null)
+        {
+            if (!batterySlider.TryGetComponent(out CanvasGroup display))
+                display = batterySlider.gameObject.AddComponent<CanvasGroup>();
+            display.alpha = 0f;
+            display.interactable = false;
+            display.blocksRaycasts = false;
+        }
+
+        if (Bussicon != null)
+            Bussicon.SetActive(false);
+    }
 
     void Update()
     {
+        if (!batteryEnabled || batterySlider == null)
+            return;
+
         if(batteryusing)
         {
             if (batterySlider == null) return;
@@ -33,14 +54,7 @@ public class BatteryManager : MonoBehaviour
 
     public bool IsLowBattery()
     {
-        if(batterySlider.value == 0f)
-        {
-            return true;
-        }
-        else
-        {
-            return false;
-        }
+        return batteryEnabled && batterySlider != null && batterySlider.value <= 0f;
     }
 
     public void UseBattery()
@@ -55,7 +69,7 @@ public class BatteryManager : MonoBehaviour
 
     public void GetLineEnergy()
     {
-        if (batterySlider == null) return;
+        if (!batteryEnabled || batterySlider == null) return;
 
         batterySlider.value += lineengry;
 
@@ -67,7 +81,7 @@ public class BatteryManager : MonoBehaviour
 
     public void GetHinweisEnergy()
     {
-        if (batterySlider == null) return;
+        if (!batteryEnabled || batterySlider == null) return;
 
         batterySlider.value += hinweisengry;
 
@@ -78,7 +92,7 @@ public class BatteryManager : MonoBehaviour
 
     public void GetConnectEnergy()
     {
-        if (batterySlider == null) return;
+        if (!batteryEnabled || batterySlider == null) return;
 
         batterySlider.value += connectengry;
 
@@ -89,9 +103,7 @@ public class BatteryManager : MonoBehaviour
 
     private void checkBatteryBuss()
     {
-        if(batterySlider.value >= 0.9f)
-        {
-            Bussicon.SetActive(true);
-        }
+        if (Bussicon != null)
+            Bussicon.SetActive(batterySlider.value >= 0.9f);
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class ToolBlitz : MonoBehaviour
@@ -13,7 +14,7 @@ public class ToolBlitz : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha3))
+        if (InputControls.WasKeyPressed(Key.Digit3))
         {
             Image img = GetComponent<Image>();
             img.color = hovercolor;

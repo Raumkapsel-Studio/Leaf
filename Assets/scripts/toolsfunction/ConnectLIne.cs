@@ -8,13 +8,14 @@ public class ConnectLIne : MonoBehaviour
     public float speed = 1f;
 
     private float randomOffset;
+    private float elapsed;
 
     [SerializeField] private bool isflip;
 
     [NonReorderable] public float currentangle;
 
 
-    void Start()
+    void OnEnable()
     {
         float startAngle;
 
@@ -29,12 +30,16 @@ public class ConnectLIne : MonoBehaviour
         }
 
         randomOffset = Mathf.Asin(startAngle / maxAngle);
+        elapsed = 0f;
+        currentangle = startAngle;
+        transform.localRotation = Quaternion.Euler(0f, 0f, startAngle);
     }
 
     void Update()
     {
         // 用正弦函数产生平滑往返 [-1, 1]
-        float angle = Mathf.Sin(Time.time * speed + randomOffset) * maxAngle;
+        elapsed += Time.deltaTime;
+        float angle = Mathf.Sin(elapsed * speed + randomOffset) * maxAngle;
         currentangle = angle;
 
         // 应用到本地旋转（只在 Z 轴上旋转）

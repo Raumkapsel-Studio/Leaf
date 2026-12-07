@@ -14,17 +14,20 @@ namespace Leave {
         _Max,
     }
 
+    [DefaultExecutionOrder(-50)]
     public class Tools : MonoBehaviour {
         private static Tools _instance;
 
-        [SerializeField] private GameObject[] _tools;
         [SerializeField] private AudioSource _toolSwitchSource;
+        [SerializeField] private AlmaFollow _alma;
+        [SerializeField] private SelectTools _selection;
 
-        private int _currentTool;
-        private int _nextTool;
+        private int _currentTool = (int)Tool.EmptyStart;
+        private int _nextTool = (int)Tool.EmptyStart;
 
         // allows polling for single frame tool change event
-        public static bool GetToolPressed(Tool tool) => _instance._currentTool != _instance._nextTool && (Tool)_instance._nextTool == tool;
+        public static bool GetToolPressed(Tool tool) => _instance != null &&
+            _instance._currentTool != _instance._nextTool && (Tool)_instance._nextTool == tool;
 
         private void Start() {
             Debug.Assert(_instance == null, "Multiple Tools instances detected!");
@@ -34,27 +37,21 @@ namespace Leave {
         private void Update() {
             _currentTool = _nextTool;
 
-            // enable editor testing
-            if (InputControls.ToolCycleBackward()) {
-                _nextTool = Mathf.Max(_currentTool - 1, (int)Tool._Min + 1);
+            int step = (InputControls.ToolCycleForward() ? 1 : 0) -
+                (InputControls.ToolCycleBackward() ? 1 : 0);
+            if (step == 0)
+                return;
+
+            _nextTool = Mathf.Clamp(_currentTool + step, (int)Tool.EmptyStart, (int)Tool.EmptyEnd);
+            if (_alma != null)
+                _alma.ShowTools();
+            if (_nextTool == _currentTool)
+                return;
+
+            if (_toolSwitchSource != null)
                 _toolSwitchSource.Play();
-            }
-
-            if (InputControls.ToolCycleForward()) {
-                _nextTool = Mathf.Min(_currentTool + 1, (int)Tool._Max - 1);
-                _toolSwitchSource.Play();
-            }
-
-            if (_nextTool == (int)Tool.EmptyStart || _nextTool == (int)Tool.EmptyEnd) {
-                foreach (GameObject tool in _tools) {
-                    //tool.SetActive(false);
-                }
-
-                FindAnyObjectByType<SelectTools>().SelectedButton(null);
-            }
-
-            //Debug.Log($"Current tool: {(Tool)_currentTool}, Next tool: {(Tool)_nextTool}");
-
+            if ((_nextTool == (int)Tool.EmptyStart || _nextTool == (int)Tool.EmptyEnd) && _selection != null)
+                _selection.SelectedButton(null);
         }
     }
 }

@@ -17,10 +17,14 @@ public class TrggleCheck : MonoBehaviour
     }
 
     public ConnectInfo CheckConnect() {
-        if (isColliding)  {
-            handConnect = true;
-
-            return new ConnectInfo { isConnected=true, brokenLine = _brokenCollider.GetComponentInParent<LineRenderer>(), brokenStation = _brokenCollider.GetComponentInParent<BrokenStation>() };
+        if (isColliding && _brokenCollider != null) {
+            var line = _brokenCollider.GetComponentInParent<LineRenderer>();
+            var station = _brokenCollider.GetComponentInParent<BrokenStation>();
+            if (line != null && station != null) {
+                handConnect = true;
+                BrokStat = station;
+                return new ConnectInfo { isConnected = true, brokenLine = line, brokenStation = station };
+            }
         }
 
         return new ConnectInfo { isConnected = false, brokenLine = null, brokenStation = null };
@@ -31,7 +35,6 @@ public class TrggleCheck : MonoBehaviour
         if (other.CompareTag("Broken"))
         {
             _brokenCollider = other;
-            BrokStat = other.transform.parent.GetComponentInParent<BrokenStation>();
             isColliding = true;
         }
     }
@@ -39,7 +42,7 @@ public class TrggleCheck : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.CompareTag("Broken"))
+        if (other == _brokenCollider)
         {
             isColliding = false;
         }
@@ -48,6 +51,7 @@ public class TrggleCheck : MonoBehaviour
     public void TriggerReset()
     {
         isColliding = false;
+        _brokenCollider = null;
 
         handConnect = false;
 

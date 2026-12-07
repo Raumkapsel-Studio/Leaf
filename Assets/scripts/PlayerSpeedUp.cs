@@ -22,7 +22,7 @@ public class PlayerSpeedUp : MonoBehaviour
         {
             PlayerMovement player = GetComponent<PlayerMovement>();
 
-            if (player != null)
+            if (player != null && !Raumkapsel.VR.Configuration.IsVrActive())
             {
                 player.StartCoroutine(player.SpeedBoost(boostDistance, boostDuration));
             }

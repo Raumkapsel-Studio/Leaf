@@ -1,70 +1,73 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class InputControls : MonoBehaviour {
+    private static bool IsKeyPressed(Key key) => Keyboard.current?[key].isPressed ?? false;
+    internal static bool WasKeyPressed(Key key) => Keyboard.current?[key].wasPressedThisFrame ?? false;
     
     public static float NavigateHorizontal() {
-        if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetLeftAxis().x;
-        else
-            return Input.GetKey(KeyCode.A) ? -1.0f : Input.GetKey(KeyCode.D) ? 1.0f : 0.0f; 
+        return IsKeyPressed(Key.A) ? -1.0f : IsKeyPressed(Key.D) ? 1.0f : 0.0f;
     }
 
     public static float NavigateVertical() {
-        if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetLeftAxis().y;
-        else
-            return Input.GetKey(KeyCode.S) ? -1.0f : Input.GetKey(KeyCode.W) ? 1.0f : 0.0f;
+        return IsKeyPressed(Key.S) ? -1.0f : IsKeyPressed(Key.W) ? 1.0f : 0.0f;
     }
 
+    public static Vector2 FlightStick() => ReadStick(Raumkapsel.VR.Input.GetRightAxis());
+
+    public static Vector2 ViewStick() => Raumkapsel.VR.Input.GetLeftAxis();
+
+    public static float VrThrottle() {
+        float forward = ApplyDeadZone(Raumkapsel.VR.Input.GetLeftTriggerAmount(), 0.05f);
+        if (Raumkapsel.VR.Input.GetLeftGrip())
+            return forward > 0f ? 0f : -1f;
+        return forward;
+    }
+
+    private static Vector2 ReadStick(Vector2 stick) => new Vector2(
+        ApplyDeadZone(stick.x, 0.15f), ApplyDeadZone(stick.y, 0.15f));
+
     public static float ZoomView() {
-        if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetRightAxis().y;
-        else
-            return Input.GetKey(KeyCode.DownArrow) ? -1.0f : Input.GetKey(KeyCode.UpArrow) ? 1.0f : 0.0f;
+        return IsKeyPressed(Key.DownArrow) ? -1.0f : IsKeyPressed(Key.UpArrow) ? 1.0f : 0.0f;
     }
 
     public static float ViewRotation() {
-        if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetRightAxis().x;
-        else
-            return Input.GetKey(KeyCode.Q) ? -1.0f : Input.GetKey(KeyCode.E) ? 1.0f : 0.0f;
+        return IsKeyPressed(Key.Q) ? -1.0f : IsKeyPressed(Key.E) ? 1.0f : 0.0f;
     }
 
-    public static float Move() {
-        if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetLeftTrigger() ? 1.0f : 0.0f;
-        else
-            return Input.GetKey(KeyCode.Space) ? 1.0f : 0.0f;
+    public static float KeyboardThrottle() {
+        return IsKeyPressed(Key.Space) ? (InvertMove() ? -1f : 1f) : 0f;
     }
+
+    private static float ApplyDeadZone(float value, float deadZone) =>
+        Mathf.Sign(value) * Mathf.InverseLerp(deadZone, 1f, Mathf.Abs(value));
 
     public static bool InvertMove() {
-        return Input.GetKey(KeyCode.LeftShift);
+        return IsKeyPressed(Key.LeftShift);
     }
 
     public static bool GetConnectAction() {
         if (Raumkapsel.VR.Configuration.IsVrActive())
             return Raumkapsel.VR.Input.GetRightPrimaryButton() || Raumkapsel.VR.Input.GetRightSecondaryButton();
         else
-            return Input.GetKey(KeyCode.C);
+            return IsKeyPressed(Key.C);
     }
 
     public static bool ToolCycleForward() {
         if (Raumkapsel.VR.Configuration.IsVrActive())
             return Raumkapsel.VR.Input.GetLeftPrimaryButtonPressed();
         else
-            return Input.GetKeyDown(KeyCode.P);
+            return WasKeyPressed(Key.P);
     }
 
     public static bool ToolCycleBackward() {
         if (Raumkapsel.VR.Configuration.IsVrActive())
             return Raumkapsel.VR.Input.GetLeftSecondaryButtonPressed();
         else
-            return Input.GetKeyDown(KeyCode.O);
+            return WasKeyPressed(Key.O);
     }
 
     public static bool ToggleInfoPanel() {
-        return Input.GetKeyDown(KeyCode.Tab);
+        return WasKeyPressed(Key.Tab);
     }
 }

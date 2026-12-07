@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class ToolStaub : MonoBehaviour
@@ -13,7 +14,7 @@ public class ToolStaub : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha2))
+        if (InputControls.WasKeyPressed(Key.Digit2))
         {
             Image img = GetComponent<Image>();
             img.color = hovercolor;

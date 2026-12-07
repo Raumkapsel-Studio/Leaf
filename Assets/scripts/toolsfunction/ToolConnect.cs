@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class ToolConnect : MonoBehaviour
@@ -10,19 +11,16 @@ public class ToolConnect : MonoBehaviour
 
     [SerializeField] private Color hovercolor;
 
-    private CameraFollow camerafollow;
-    private PlayerMovement player;
+    public bool ArmsDeployed => arm != null && arm.activeInHierarchy;
 
     private void Start()
     {
         arm.SetActive(false);
-        camerafollow = FindAnyObjectByType<CameraFollow>();
-        player = FindAnyObjectByType<PlayerMovement>();
     }
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha4))
+        if (InputControls.WasKeyPressed(Key.Digit4))
         {
             Image img = GetComponent<Image>();
             img.color = hovercolor;
@@ -50,17 +48,11 @@ public class ToolConnect : MonoBehaviour
         toolblitz.BlitzIn();
 
         arm.SetActive(!arm.activeSelf);
-
-        camerafollow.ToggleFocusMode();
-        player.MoveChange();
     }
 
     public void ArmIn()
     {
         arm.SetActive(false);
-
-        camerafollow.ExitFocusMode();
-        player.MoveContinue();
     }
 
     public void ConnectFailed()

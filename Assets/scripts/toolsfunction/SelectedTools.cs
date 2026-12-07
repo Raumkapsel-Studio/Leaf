@@ -13,10 +13,12 @@ public class SelectTools : MonoBehaviour
     public float selectedScale = 1.2f;
 
     private Button currentSelected;
+    private AlmaFollow alma;
 
 
     void Start()
     {
+        alma = GetComponentInParent<AlmaFollow>();
         foreach (Button btn in buttons)
         {
             Button capturedBtn = btn;
@@ -26,6 +28,9 @@ public class SelectTools : MonoBehaviour
 
     void OnButtonClicked(Button clickedBtn)
     {
+        if (alma != null)
+            alma.ShowTools();
+
         if (currentSelected == clickedBtn)
         {
             StartCoroutine(ScaleSmooth(clickedBtn.transform, normalScale));

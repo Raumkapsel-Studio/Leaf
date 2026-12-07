@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class CameraFollow : MonoBehaviour
@@ -17,6 +18,22 @@ public class CameraFollow : MonoBehaviour
 
     private float currentAngle = 0f;
     private bool isFocusing = false;
+    private bool vrViewInitialized;
+    private bool recenterHeld;
+    private bool recentering;
+    private bool recenterRequested;
+    private Vector3 followedPosition;
+    private enum SnapView { Default, Left, Right, Front, Rear }
+    private SnapView requestedView;
+    private SnapView activeView;
+    private Quaternion viewHeading;
+    [SerializeField] private Transform cockpitSeat;
+    [SerializeField] private ToolConnect repairTool;
+    private bool inCockpit;
+    private Vector3 cockpitHeadOffset;
+    private Quaternion fixedHeading;
+    private GameObject fadeSurface;
+    private Material fadeMaterial;
 
 
     [Header("Zoom Settings")]
@@ -28,6 +45,12 @@ public class CameraFollow : MonoBehaviour
     void LateUpdate()
     {
         if (target == null) return;
+
+        if (Raumkapsel.VR.Configuration.IsVrActive())
+        {
+            UpdateVrView();
+            return;
+        }
 
         currentAngle += InputControls.ViewRotation() * rotateSpeed * Time.deltaTime;
 
@@ -82,6 +105,181 @@ public class CameraFollow : MonoBehaviour
                 Time.deltaTime * smoothSpeed * focusSmoothMultiplier
             );
         }
+    }
+
+    private void UpdateVrView()
+    {
+        if (!vrViewInitialized)
+        {
+            Vector3 heading = Vector3.ProjectOnPlane(target.forward, Vector3.up);
+            fixedHeading = heading.sqrMagnitude > 0.01f
+                ? Quaternion.LookRotation(heading, Vector3.up)
+                : Quaternion.identity;
+            distance = Mathf.Clamp(distance, minDistance, maxDistance);
+            PlaceFixedView();
+            vrViewInitialized = true;
+            recenterHeld = Raumkapsel.VR.Input.GetLeftStickClick();
+            return;
+        }
+
+        if (inCockpit && cockpitSeat != null)
+        {
+            ApplyCockpitView();
+        }
+        else
+        {
+            float follow = 1f - Mathf.Exp(-smoothSpeed * Time.deltaTime);
+            followedPosition = Vector3.Lerp(followedPosition, target.position, follow);
+            ApplyVrView();
+        }
+
+        if (inCockpit || WantsCockpit)
+            requestedView = SnapView.Default;
+        else
+            UpdateSnapRequest();
+
+        bool pressed = Raumkapsel.VR.Input.GetLeftStickClick();
+        recenterRequested |= pressed && !recenterHeld && !inCockpit;
+        if ((WantsCockpit != inCockpit || recenterRequested ||
+            (!inCockpit && requestedView != activeView)) && !recentering && EnsureFadeSurface())
+            StartCoroutine(TransitionVrView());
+        recenterHeld = pressed;
+    }
+
+    private bool WantsCockpit => cockpitSeat != null && repairTool != null && repairTool.ArmsDeployed;
+
+    private void ApplyCockpitView()
+    {
+        Quaternion heading = Quaternion.Euler(0f, target.eulerAngles.y, 0f);
+        transform.SetPositionAndRotation(cockpitSeat.position - heading * cockpitHeadOffset, heading);
+    }
+
+    private void PlaceFixedView()
+    {
+        followedPosition = target.position;
+        activeView = SnapView.Default;
+        viewHeading = fixedHeading;
+        ApplyVrView();
+    }
+
+    private void UpdateSnapRequest()
+    {
+        Vector2 stick = InputControls.ViewStick();
+        float strength = Mathf.Max(Mathf.Abs(stick.x), Mathf.Abs(stick.y));
+        if (strength <= 0.42f)
+        {
+            requestedView = SnapView.Default;
+        }
+        else if (strength >= 0.65f && requestedView == SnapView.Default)
+        {
+            requestedView = Mathf.Abs(stick.x) > Mathf.Abs(stick.y)
+                ? (stick.x > 0f ? SnapView.Right : SnapView.Left)
+                : (stick.y > 0f ? SnapView.Front : SnapView.Rear);
+        }
+    }
+
+    private void ApplySnapDirection()
+    {
+        activeView = requestedView;
+        float offset = activeView switch
+        {
+            SnapView.Left => 90f,
+            SnapView.Right => -90f,
+            SnapView.Front => 180f,
+            _ => 0f
+        };
+        viewHeading = activeView == SnapView.Default ? fixedHeading :
+            Quaternion.Euler(0f, target.eulerAngles.y + offset, 0f);
+    }
+
+    private void ApplyVrView()
+    {
+        Vector3 offset = viewHeading * (Vector3.back * distance) + Vector3.up * height;
+        Quaternion look = Quaternion.LookRotation(Vector3.up * (height * 0.5f) - offset, Vector3.up);
+        transform.SetPositionAndRotation(followedPosition + offset, look);
+    }
+
+    private bool EnsureFadeSurface()
+    {
+        if (fadeSurface != null)
+            return true;
+
+        var viewer = Camera.main;
+        var shader = Resources.Load<Shader>("LeafViewFade");
+        if (viewer == null || shader == null)
+            return false;
+
+        fadeMaterial = new Material(shader);
+        fadeSurface = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        fadeSurface.name = "VR viewport fade";
+        fadeSurface.SetActive(false);
+        fadeSurface.transform.SetParent(viewer.transform, false);
+        fadeSurface.transform.localPosition = Vector3.forward * (viewer.nearClipPlane + 0.15f);
+        fadeSurface.transform.localScale = Vector3.one * 8f;
+        fadeSurface.GetComponent<Renderer>().sharedMaterial = fadeMaterial;
+        Destroy(fadeSurface.GetComponent<Collider>());
+        return true;
+    }
+
+    private IEnumerator TransitionVrView()
+    {
+        recentering = true;
+        fadeMaterial.SetFloat("_Opacity", 0f);
+        fadeSurface.SetActive(true);
+        yield return FadeView(0f, 1f);
+        yield return null;
+        if (target != null)
+        {
+            bool wasInCockpit = inCockpit;
+            inCockpit = WantsCockpit;
+            if (inCockpit)
+            {
+                if (!wasInCockpit)
+                    cockpitHeadOffset = transform.InverseTransformPoint(fadeSurface.transform.parent.position);
+                ApplyCockpitView();
+            }
+            else
+            {
+                followedPosition = target.position;
+                if (recenterRequested)
+                    PlaceFixedView();
+                else
+                {
+                    ApplySnapDirection();
+                    ApplyVrView();
+                }
+            }
+        }
+        recenterRequested = false;
+        yield return null;
+        yield return FadeView(1f, 0f);
+        fadeSurface.SetActive(false);
+        recentering = false;
+    }
+
+    private IEnumerator FadeView(float from, float to)
+    {
+        const float duration = 0.18f;
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        {
+            fadeMaterial.SetFloat("_Opacity", Mathf.Lerp(from, to, elapsed / duration));
+            yield return null;
+        }
+        fadeMaterial.SetFloat("_Opacity", to);
+    }
+
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        if (fadeSurface != null)
+            fadeSurface.SetActive(false);
+        recentering = false;
+    }
+
+    private void OnDestroy()
+    {
+        Destroy(fadeSurface);
+        Destroy(fadeMaterial);
     }
 
     public void FocusMode()

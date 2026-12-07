@@ -1,6 +1,5 @@
-using System.ComponentModel;
 using UnityEngine;
-using UnityEngine.Rendering;
+using UnityEngine.InputSystem;
 
 public class DragHand : MonoBehaviour {
     enum State {
@@ -39,17 +38,26 @@ public class DragHand : MonoBehaviour {
         trigglecheck.TriggerReset();
     }
 
+    private void OnDisable() {
+        if (trigglecheck != null)
+            trigglecheck.TriggerReset();
+    }
+
     void Update() {
         if (!trigglecheck.handConnect) {
-            bool down = Input.GetMouseButtonDown((int)_hand) || (_hand== Hand.Left ? Raumkapsel.VR.Input.GetLeftGripPressed() : Raumkapsel.VR.Input.GetRightGripPressed());
-            bool up = Input.GetMouseButtonUp((int)_hand) || (_hand == Hand.Left ? Raumkapsel.VR.Input.GetLeftGripReleased() : Raumkapsel.VR.Input.GetRightGripReleased());
+            var mouse = Mouse.current;
+            var mouseButton = _hand == Hand.Left ? mouse?.leftButton : mouse?.rightButton;
+            bool down = mouseButton?.wasPressedThisFrame == true ||
+                (_hand == Hand.Left ? Raumkapsel.VR.Input.GetLeftGripPressed() : Raumkapsel.VR.Input.GetRightGripPressed());
+            bool up = mouseButton?.wasReleasedThisFrame == true ||
+                (_hand == Hand.Left ? Raumkapsel.VR.Input.GetLeftGripReleased() : Raumkapsel.VR.Input.GetRightGripReleased());
 
             if (down) _state = State.Dragging;
-            if (up) {
-                if (trigglecheck.CheckConnect().isConnected) {
+            if (up && _state == State.Dragging) {
+                _connectionInfo = trigglecheck.CheckConnect();
+                if (_connectionInfo.isConnected) {
                     handanim.SetTrigger("IsCatched");
                     _state = State.Connected;
-                    _connectionInfo = trigglecheck.CheckConnect();
                     GetComponent<AudioSource>().Play();
                 }
                 else {
@@ -64,11 +72,23 @@ public class DragHand : MonoBehaviour {
         }
 
         if (_state == State.Connected) {
-            Debug.Assert(trigglecheck.handConnect);
-            _grab();
-
-            if (_connectionInfo.brokenStation.isFixed()) {
+            LineRenderer line = _connectionInfo.brokenLine;
+            if (_connectionInfo.brokenStation == null || _connectionInfo.brokenStation.isFixed() ||
+                line == null || line.positionCount < 2) {
+                trigglecheck.TriggerReset();
                 _state = State.Reset;
+            } else {
+                Vector3 anchor = line.GetPosition(1);
+                if (!line.useWorldSpace)
+                    anchor = line.transform.TransformPoint(anchor);
+
+                if (Vector3.Distance(center.position, anchor) > radius + 0.15f) {
+                    trigglecheck.TriggerReset();
+                    handanim.SetTrigger("IsGrapping");
+                    _state = State.Reset;
+                } else {
+                    transform.position = anchor;
+                }
             }
         }
 
@@ -76,6 +96,7 @@ public class DragHand : MonoBehaviour {
             transform.localPosition = Vector3.MoveTowards(transform.localPosition, _resetPosition, Time.deltaTime * 1.5f);
             if (Vector3.Distance(transform.localPosition, _resetPosition) < 0.01f) {
                 transform.localPosition = _resetPosition;
+                _state = State.Idle;
             }
         }
     }
@@ -86,12 +107,18 @@ public class DragHand : MonoBehaviour {
 
         if (Raumkapsel.VR.Configuration.IsVrActive()) {
             Vector3 delta = Raumkapsel.VR.Input.GetHandDelta(_hand == Hand.Left ? Raumkapsel.VR.Input.LeftHand : Raumkapsel.VR.Input.RightHand);
+            if (cam != null && cam.transform.parent != null)
+                delta = cam.transform.parent.TransformDirection(delta);
             delta *= 4.0f;
             Vector3 targetPos = transform.position + delta;
             offset = targetPos - center.position;
         }
         else {
-            Vector3 mousePos = Input.mousePosition;
+            var mouse = Mouse.current;
+            if (mouse == null || cam == null)
+                return;
+
+            Vector3 mousePos = mouse.position.ReadValue();
             mousePos.z = Vector3.Distance(cam.transform.position, center.position);
             Vector3 targetPos = cam.ScreenToWorldPoint(mousePos);
             offset = targetPos - center.position;
@@ -101,17 +128,6 @@ public class DragHand : MonoBehaviour {
             offset = offset.normalized * radius;
 
         transform.position = center.position + offset;
-    }
-
-    private void _grab() {
-        Debug.Assert(_connectionInfo.brokenLine != null, "Connected LineRenderer is null in grab state.");
-        Debug.Assert(_connectionInfo.brokenLine.positionCount == 2, "Connected LineRenderer does not have 2 positions.");
-
-        Vector3 target = _connectionInfo.brokenStation.mergedLine.center();
-        if (Vector3.Distance(transform.position, target) > 0.1f) {
-            transform.position = _connectionInfo.brokenLine.GetPosition(1);
-        }
-
     }
 
     private void OnDrawGizmosSelected() {

@@ -6,23 +6,37 @@ public class HandConnectManager : MonoBehaviour
     [SerializeField] private TrggleCheck rightcheck;
 
     [SerializeField] private GameObject connectpanel;
+    [SerializeField] private AlmaFollow alma;
 
-    private BrokenStation currentstation;
     private bool connectallowed = false;
 
 
     void Update()  {
-        if (leftcheck.handConnect && rightcheck.handConnect) {
+        var station = leftcheck.BrokStat;
+        if (leftcheck.handConnect && rightcheck.handConnect && station != null && station == rightcheck.BrokStat) {
             if(!connectallowed) {
+                connectpanel.GetComponent<ConnectManager>().GetBrokenStation(station);
+                if (alma != null)
+                    alma.SetRepairDisplay(true);
                 connectpanel.SetActive(true);
-                connectpanel.GetComponent<ConnectManager>().GetBrokenStation(leftcheck.BrokStat);
                 connectallowed = true;
             }
+        } else {
+            ClosePanel();
         }
     }
 
+    private void OnDisable() => ClosePanel();
+
+    private void ClosePanel() {
+        if (connectpanel != null && connectpanel.activeSelf)
+            connectpanel.SetActive(false);
+        if (connectallowed && alma != null)
+            alma.SetRepairDisplay(false);
+        connectallowed = false;
+    }
 
     public void ConnectpanelReset() {
-        connectallowed = false;
+        ClosePanel();
     }
 }

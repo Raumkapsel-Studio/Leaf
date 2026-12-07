@@ -12,6 +12,7 @@ namespace Raumkapsel.VR {
         }
     }
 
+    [DefaultExecutionOrder(-100)]
     public class Input : MonoBehaviour {
 
         private static Input _instance;
@@ -21,11 +22,14 @@ namespace Raumkapsel.VR {
 
         struct ControllerState {
             public enum ButtonState {
-                Pressed, Released, Up, Down,
+                Up, Pressed, Released, Down,
             }
             public Vector3 position;
+            public bool hasPosition;
             public Vector3 delta;
             public Vector2 axis;
+            public bool stickClick;
+            public float trigger;
             public bool triggerButton;
             public bool gripButton;
             public ButtonState gripButtonState;
@@ -58,9 +62,12 @@ namespace Raumkapsel.VR {
 
         public static Vector2 GetLeftAxis() => _leftControllerState.axis;
         public static Vector2 GetRightAxis() => _rightControllerState.axis;
+        public static bool GetLeftStickClick() => _leftControllerState.stickClick;
 
         public static bool GetLeftTrigger() => _leftControllerState.triggerButton;
         public static bool GetRightTrigger() => _rightControllerState.triggerButton;
+        public static float GetLeftTriggerAmount() => _leftControllerState.trigger;
+        public static float GetRightTriggerAmount() => _rightControllerState.trigger;
 
         public static bool GetLeftGrip() => _leftControllerState.gripButton;
         public static bool GetRightGrip() => _rightControllerState.gripButton;
@@ -98,11 +105,15 @@ namespace Raumkapsel.VR {
 
         private void updateState(InputDevice hand, ref ControllerState prev) {
             ControllerState state = new ControllerState();
-            state.position = hand.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 position) ? position : Vector3.zero;
-            
-            state.delta = state.position - prev.position;
-            state.triggerButton = hand.TryGetFeatureValue(CommonUsages.triggerButton, out bool trigger) && trigger;
-            state.gripButton = hand.TryGetFeatureValue(CommonUsages.gripButton, out bool grip) && grip;
+            bool tracking = !hand.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || tracked;
+            state.hasPosition = hand.TryGetFeatureValue(CommonUsages.devicePosition, out state.position) && tracking;
+            if (state.hasPosition && prev.hasPosition)
+                state.delta = state.position - prev.position;
+            state.triggerButton = ReadButton(hand, CommonUsages.triggerButton, CommonUsages.trigger);
+            state.trigger = hand.TryGetFeatureValue(CommonUsages.trigger, out float trigger)
+                ? Mathf.Clamp01(trigger)
+                : state.triggerButton ? 1f : 0f;
+            state.gripButton = ReadButton(hand, CommonUsages.gripButton, CommonUsages.grip);
             state.gripButtonState = state.gripButton && !prev.gripButton ? ControllerState.ButtonState.Pressed :
                               !state.gripButton & prev.gripButton ? ControllerState.ButtonState.Released :
                               state.gripButton ? ControllerState.ButtonState.Down :
@@ -121,12 +132,20 @@ namespace Raumkapsel.VR {
                                  ControllerState.ButtonState.Up;
 
             state.axis = hand.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 axis) ? axis : Vector2.zero;
+            state.stickClick = hand.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool clicked) && clicked;
 
             // compute stick axis as buttons
             state.stickButtonRight = (state.axis.x > 0.5f && prev.axis.x < 0.2f) ? ControllerState.ButtonState.Pressed : ControllerState.ButtonState.Up;
             state.stickButtonLeft = (state.axis.x < -0.5f && prev.axis.x > -0.2f) ? ControllerState.ButtonState.Pressed : ControllerState.ButtonState.Up;
 
             prev = state;
+        }
+
+        private static bool ReadButton(InputDevice hand, InputFeatureUsage<bool> button, InputFeatureUsage<float> axis) {
+            if (hand.TryGetFeatureValue(button, out bool pressed))
+                return pressed;
+
+            return hand.TryGetFeatureValue(axis, out float value) && value >= 0.5f;
         }
     }
 }

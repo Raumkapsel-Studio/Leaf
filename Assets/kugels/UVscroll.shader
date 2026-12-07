@@ -13,8 +13,7 @@ Shader "Raumkapsel/AnimatedLine" {
         LOD 200
 
         CGPROGRAM
-        // Physically based Standard lighting model, and enable shadows on all light types
-        #pragma surface surf Standard fullforwardshadows alpha:blend
+        #pragma surface surf Standard alpha:premul noshadow
 
         // Use shader model 3.0 target, to get nicer looking lighting
         #pragma target 3.0
@@ -45,10 +44,10 @@ Shader "Raumkapsel/AnimatedLine" {
             
             o.Metallic = 0.0;
             o.Smoothness = 0.0;
-            o.Alpha = c.a * _Color.a;
+            o.Alpha = c.a;
         }
         ENDCG
         
     }
-    FallBack "Diffuse"
+    FallBack Off
 }
