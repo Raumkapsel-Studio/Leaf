@@ -72,6 +72,8 @@ public class AlmaFollow : MonoBehaviour
         RefreshDisplay();
     }
 
+    public bool IsRepairDisplayActive => _repairRequested;
+
     private void RefreshDisplay()
     {
         Display wanted = _repairRequested ? Display.Repair :

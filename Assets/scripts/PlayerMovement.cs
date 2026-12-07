@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using UnityEngine.UI;
 
 
 
@@ -23,6 +24,7 @@ public class PlayerMovement : MonoBehaviour {
     private bool isMoving = false;
     private float flightSpeed;
     private float climbSpeed;
+    private GameObject vrReverseIcon;
 
     private static PlayerMovement _player;
 
@@ -41,6 +43,7 @@ public class PlayerMovement : MonoBehaviour {
         float deltaTime = Time.deltaTime;
         float throttle;
         float climb = 0f;
+        float boost = 1f;
         bool vr = Raumkapsel.VR.Configuration.IsVrActive();
         if (vr)
         {
@@ -49,12 +52,12 @@ public class PlayerMovement : MonoBehaviour {
                 flightSpeed = 0f;
                 climbSpeed = 0f;
                 SetEnginesRunning(false);
-                if (backwardicon != null)
-                    backwardicon.SetActive(false);
+                UpdateVrReverseIcon(false);
                 return;
             }
 
             throttle = InputControls.VrThrottle();
+            boost = InputControls.VrBoostHeld() ? 2f : 1f;
             Vector2 stick = InputControls.FlightStick();
             climb = stick.y;
             float stickTurn = stick.x * rotationSpeed * deltaTime;
@@ -67,7 +70,7 @@ public class PlayerMovement : MonoBehaviour {
         }
 
         float maxSpeed = batterymanager != null && batterymanager.IsLowBattery() ? miniSpeed : forwardSpeed;
-        float requestedSpeed = throttle * maxSpeed * (throttle < 0f ? 0.5f : 1f);
+        float requestedSpeed = throttle * maxSpeed * boost * (throttle < 0f ? 0.5f : 1f);
         float response = Mathf.Abs(requestedSpeed) > Mathf.Abs(flightSpeed) && requestedSpeed * flightSpeed >= 0f
             ? 9f : 18f;
         if (vr && throttle == 0f)
@@ -80,8 +83,45 @@ public class PlayerMovement : MonoBehaviour {
         transform.position += (transform.forward * flightSpeed + Vector3.up * climbSpeed) * deltaTime;
 
         SetEnginesRunning(Mathf.Abs(throttle) > 0.01f || Mathf.Abs(climb) > 0.01f);
-        if (backwardicon != null)
+        if (vr)
+            UpdateVrReverseIcon(flightSpeed < -0.01f);
+        else if (backwardicon != null)
             backwardicon.SetActive(flightSpeed < -0.01f);
+    }
+
+    private void UpdateVrReverseIcon(bool reversing)
+    {
+        if (vrReverseIcon == null && reversing && backwardicon != null && Camera.main != null)
+        {
+            var source = backwardicon.GetComponentInChildren<Image>(true);
+            if (source != null)
+            {
+                vrReverseIcon = new GameObject("Reverse gear", typeof(RectTransform), typeof(Canvas));
+                vrReverseIcon.layer = Camera.main.gameObject.layer;
+                vrReverseIcon.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var panel = (RectTransform)vrReverseIcon.transform;
+                panel.SetParent(Camera.main.transform, false);
+                panel.localPosition = new Vector3(-0.45f, -0.38f, 2f);
+                panel.localScale = Vector3.one * 0.001f;
+                panel.sizeDelta = new Vector2(80f, 80f);
+
+                Image icon = Instantiate(source, panel, false);
+                icon.gameObject.layer = vrReverseIcon.layer;
+                icon.rectTransform.anchorMin = Vector2.zero;
+                icon.rectTransform.anchorMax = Vector2.one;
+                icon.rectTransform.offsetMin = Vector2.zero;
+                icon.rectTransform.offsetMax = Vector2.zero;
+                icon.rectTransform.localScale = Vector3.one;
+                icon.raycastTarget = false;
+            }
+        }
+        if (vrReverseIcon != null && vrReverseIcon.activeSelf != reversing)
+            vrReverseIcon.SetActive(reversing);
+    }
+
+    private void OnDestroy()
+    {
+        Destroy(vrReverseIcon);
     }
 
     private bool IsFlightHeldForTool() =>

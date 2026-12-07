@@ -23,12 +23,8 @@ public class CameraFollow : MonoBehaviour
     private bool recentering;
     private bool recenterRequested;
     private Vector3 followedPosition;
-    private enum SnapView { Default, Left, Right, Front, Rear }
-    private SnapView requestedView;
-    private SnapView activeView;
-    private Quaternion viewHeading;
     [SerializeField] private Transform cockpitSeat;
-    [SerializeField] private ToolConnect repairTool;
+    private bool cockpitRequested;
     private bool inCockpit;
     private Vector3 cockpitHeadOffset;
     private Quaternion fixedHeading;
@@ -133,20 +129,14 @@ public class CameraFollow : MonoBehaviour
             ApplyVrView();
         }
 
-        if (inCockpit || WantsCockpit)
-            requestedView = SnapView.Default;
-        else
-            UpdateSnapRequest();
-
         bool pressed = Raumkapsel.VR.Input.GetLeftStickClick();
+        if (cockpitSeat != null && Raumkapsel.VR.Input.GetRightStickClickPressed())
+            cockpitRequested = !cockpitRequested;
         recenterRequested |= pressed && !recenterHeld && !inCockpit;
-        if ((WantsCockpit != inCockpit || recenterRequested ||
-            (!inCockpit && requestedView != activeView)) && !recentering && EnsureFadeSurface())
+        if ((cockpitRequested != inCockpit || recenterRequested) && !recentering && EnsureFadeSurface())
             StartCoroutine(TransitionVrView());
         recenterHeld = pressed;
     }
-
-    private bool WantsCockpit => cockpitSeat != null && repairTool != null && repairTool.ArmsDeployed;
 
     private void ApplyCockpitView()
     {
@@ -157,44 +147,12 @@ public class CameraFollow : MonoBehaviour
     private void PlaceFixedView()
     {
         followedPosition = target.position;
-        activeView = SnapView.Default;
-        viewHeading = fixedHeading;
         ApplyVrView();
-    }
-
-    private void UpdateSnapRequest()
-    {
-        Vector2 stick = InputControls.ViewStick();
-        float strength = Mathf.Max(Mathf.Abs(stick.x), Mathf.Abs(stick.y));
-        if (strength <= 0.42f)
-        {
-            requestedView = SnapView.Default;
-        }
-        else if (strength >= 0.65f && requestedView == SnapView.Default)
-        {
-            requestedView = Mathf.Abs(stick.x) > Mathf.Abs(stick.y)
-                ? (stick.x > 0f ? SnapView.Right : SnapView.Left)
-                : (stick.y > 0f ? SnapView.Front : SnapView.Rear);
-        }
-    }
-
-    private void ApplySnapDirection()
-    {
-        activeView = requestedView;
-        float offset = activeView switch
-        {
-            SnapView.Left => 90f,
-            SnapView.Right => -90f,
-            SnapView.Front => 180f,
-            _ => 0f
-        };
-        viewHeading = activeView == SnapView.Default ? fixedHeading :
-            Quaternion.Euler(0f, target.eulerAngles.y + offset, 0f);
     }
 
     private void ApplyVrView()
     {
-        Vector3 offset = viewHeading * (Vector3.back * distance) + Vector3.up * height;
+        Vector3 offset = fixedHeading * (Vector3.back * distance) + Vector3.up * height;
         Quaternion look = Quaternion.LookRotation(Vector3.up * (height * 0.5f) - offset, Vector3.up);
         transform.SetPositionAndRotation(followedPosition + offset, look);
     }
@@ -231,7 +189,7 @@ public class CameraFollow : MonoBehaviour
         if (target != null)
         {
             bool wasInCockpit = inCockpit;
-            inCockpit = WantsCockpit;
+            inCockpit = cockpitRequested;
             if (inCockpit)
             {
                 if (!wasInCockpit)
@@ -245,7 +203,6 @@ public class CameraFollow : MonoBehaviour
                     PlaceFixedView();
                 else
                 {
-                    ApplySnapDirection();
                     ApplyVrView();
                 }
             }

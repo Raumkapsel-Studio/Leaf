@@ -14,6 +14,7 @@ public class SelectTools : MonoBehaviour
 
     private Button currentSelected;
     private AlmaFollow alma;
+    private Outline previewOutline;
 
 
     void Start()
@@ -69,6 +70,47 @@ public class SelectTools : MonoBehaviour
         }
 
         currentSelected = currentButton;
+    }
+
+    public void PreviewTool(Leave.Tool tool)
+    {
+        StopAllCoroutines();
+        RemovePreviewOutline();
+        foreach (Button button in buttons)
+        {
+            bool matches = tool switch
+            {
+                Leave.Tool.Staub => button.GetComponent<ToolStaub>() != null,
+                Leave.Tool.Blitz => button.GetComponent<ToolBlitz>() != null,
+                Leave.Tool.Arms => button.GetComponent<ToolConnect>() != null,
+                _ => false
+            };
+            StartCoroutine(ScaleSmooth(button.transform, matches ? selectedScale : normalScale));
+            if (!matches)
+                continue;
+
+            previewOutline = button.gameObject.AddComponent<Outline>();
+            previewOutline.effectColor = new Color(0.2f, 0.9f, 1f);
+            previewOutline.effectDistance = new Vector2(4f, -4f);
+        }
+    }
+
+    public void ClearPreview()
+    {
+        StopAllCoroutines();
+        RemovePreviewOutline();
+        foreach (Button button in buttons)
+            StartCoroutine(ScaleSmooth(button.transform, button == currentSelected ? selectedScale : normalScale));
+    }
+
+    private void RemovePreviewOutline()
+    {
+        if (previewOutline != null)
+        {
+            previewOutline.enabled = false;
+            Destroy(previewOutline);
+            previewOutline = null;
+        }
     }
 
 

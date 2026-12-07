@@ -29,8 +29,10 @@ namespace Raumkapsel.VR {
             public Vector3 delta;
             public Vector2 axis;
             public bool stickClick;
+            public bool stickClickPressed;
             public float trigger;
             public bool triggerButton;
+            public bool triggerPressed;
             public bool gripButton;
             public ButtonState gripButtonState;
 
@@ -63,6 +65,8 @@ namespace Raumkapsel.VR {
         public static Vector2 GetLeftAxis() => _leftControllerState.axis;
         public static Vector2 GetRightAxis() => _rightControllerState.axis;
         public static bool GetLeftStickClick() => _leftControllerState.stickClick;
+        public static bool GetRightStickClickPressed() => _rightControllerState.stickClickPressed;
+        public static bool GetRightTriggerPressed() => _rightControllerState.triggerPressed;
 
         public static bool GetLeftTrigger() => _leftControllerState.triggerButton;
         public static bool GetRightTrigger() => _rightControllerState.triggerButton;
@@ -83,16 +87,18 @@ namespace Raumkapsel.VR {
         public static bool GetLeftSecondaryButton() => _leftControllerState.secondaryButton;
 
         public static bool GetRightPrimaryButton() => _rightControllerState.primaryButton;
-        public static bool GetRightSecondaryButton() => _leftControllerState.secondaryButton;
+        public static bool GetRightSecondaryButton() => _rightControllerState.secondaryButton;
 
         public static bool GetLeftPrimaryButtonPressed() => _leftControllerState.primaryButtonState == ControllerState.ButtonState.Pressed;
         public static bool GetLeftSecondaryButtonPressed() => _leftControllerState.secondaryButtonState == ControllerState.ButtonState.Pressed;
 
         public static bool GetRightPrimaryButtonPressed() => _rightControllerState.primaryButtonState == ControllerState.ButtonState.Pressed;
-        public static bool GetRightSecondaryButtonPressed() => _leftControllerState.secondaryButtonState == ControllerState.ButtonState.Pressed;
+        public static bool GetRightSecondaryButtonPressed() => _rightControllerState.secondaryButtonState == ControllerState.ButtonState.Pressed;
 
         public static bool GetLeftStickButtonLeftPressed() => _leftControllerState.stickButtonLeft == ControllerState.ButtonState.Pressed;
         public static bool GetLeftStickButtonRightPressed() => _leftControllerState.stickButtonRight == ControllerState.ButtonState.Pressed;
+        public static bool GetRightStickButtonLeftPressed() => _rightControllerState.stickButtonLeft == ControllerState.ButtonState.Pressed;
+        public static bool GetRightStickButtonRightPressed() => _rightControllerState.stickButtonRight == ControllerState.ButtonState.Pressed;
 
 
         private void Update() {
@@ -110,6 +116,7 @@ namespace Raumkapsel.VR {
             if (state.hasPosition && prev.hasPosition)
                 state.delta = state.position - prev.position;
             state.triggerButton = ReadButton(hand, CommonUsages.triggerButton, CommonUsages.trigger);
+            state.triggerPressed = state.triggerButton && !prev.triggerButton;
             state.trigger = hand.TryGetFeatureValue(CommonUsages.trigger, out float trigger)
                 ? Mathf.Clamp01(trigger)
                 : state.triggerButton ? 1f : 0f;
@@ -133,12 +140,20 @@ namespace Raumkapsel.VR {
 
             state.axis = hand.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 axis) ? axis : Vector2.zero;
             state.stickClick = hand.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool clicked) && clicked;
+            state.stickClickPressed = state.stickClick && !prev.stickClick;
 
             // compute stick axis as buttons
-            state.stickButtonRight = (state.axis.x > 0.5f && prev.axis.x < 0.2f) ? ControllerState.ButtonState.Pressed : ControllerState.ButtonState.Up;
-            state.stickButtonLeft = (state.axis.x < -0.5f && prev.axis.x > -0.2f) ? ControllerState.ButtonState.Pressed : ControllerState.ButtonState.Up;
+            state.stickButtonRight = ReadStickDirection(state.axis.x, prev.stickButtonRight);
+            state.stickButtonLeft = ReadStickDirection(-state.axis.x, prev.stickButtonLeft);
 
             prev = state;
+        }
+
+        private static ControllerState.ButtonState ReadStickDirection(float value, ControllerState.ButtonState previous) {
+            bool held = previous == ControllerState.ButtonState.Pressed || previous == ControllerState.ButtonState.Down;
+            if (held)
+                return value > 0.30f ? ControllerState.ButtonState.Down : ControllerState.ButtonState.Up;
+            return value >= 0.65f ? ControllerState.ButtonState.Pressed : ControllerState.ButtonState.Up;
         }
 
         private static bool ReadButton(InputDevice hand, InputFeatureUsage<bool> button, InputFeatureUsage<float> axis) {

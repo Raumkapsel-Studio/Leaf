@@ -46184,6 +46184,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -7511558181221131132, guid: afc38e0dd6fab4d5cb51fc49afafd9f7, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: afc38e0dd6fab4d5cb51fc49afafd9f7, type: 3}
       propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 8a5a75ae280b34740b15e37f56efad81, type: 2}
@@ -58356,6 +58360,7 @@ GameObject:
   m_Component:
   - component: {fileID: 619100002}
   - component: {fileID: 619100003}
+  - component: {fileID: 619100004}
   m_Layer: 0
   m_Name: Bow spotlight
   m_TagString: Untagged
@@ -99175,7 +99180,6 @@ MonoBehaviour:
   minDistance: 21
   maxDistance: 62
   cockpitSeat: {fileID: 159462127}
-  repairTool: {fileID: 1832430443}
 --- !u!1 &963382837
 GameObject:
   m_ObjectHideFlags: 0
@@ -222434,6 +222438,19 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6155935620739056716, guid: 97ba8aafa01130b4f8ae6f2b2a13f711, type: 3}
   m_PrefabInstance: {fileID: 1992734434}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &619100004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 619100001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fa16115fd284a1abecccf7260c48674, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  beamShader: {fileID: 4800000, guid: b701c90a81ec49238ac37f43d1a256ba, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -15,14 +15,9 @@ public class InputControls : MonoBehaviour {
 
     public static Vector2 FlightStick() => ReadStick(Raumkapsel.VR.Input.GetRightAxis());
 
-    public static Vector2 ViewStick() => Raumkapsel.VR.Input.GetLeftAxis();
+    public static float VrThrottle() => ApplyDeadZone(Raumkapsel.VR.Input.GetLeftAxis().y, 0.15f);
 
-    public static float VrThrottle() {
-        float forward = ApplyDeadZone(Raumkapsel.VR.Input.GetLeftTriggerAmount(), 0.05f);
-        if (Raumkapsel.VR.Input.GetLeftGrip())
-            return forward > 0f ? 0f : -1f;
-        return forward;
-    }
+    public static bool VrBoostHeld() => Raumkapsel.VR.Input.GetLeftTrigger();
 
     private static Vector2 ReadStick(Vector2 stick) => new Vector2(
         ApplyDeadZone(stick.x, 0.15f), ApplyDeadZone(stick.y, 0.15f));
@@ -48,21 +43,21 @@ public class InputControls : MonoBehaviour {
 
     public static bool GetConnectAction() {
         if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetRightPrimaryButton() || Raumkapsel.VR.Input.GetRightSecondaryButton();
+            return Raumkapsel.VR.Input.GetRightTriggerPressed();
         else
             return IsKeyPressed(Key.C);
     }
 
     public static bool ToolCycleForward() {
         if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetLeftPrimaryButtonPressed();
+            return Raumkapsel.VR.Input.GetRightPrimaryButtonPressed();
         else
             return WasKeyPressed(Key.P);
     }
 
     public static bool ToolCycleBackward() {
         if (Raumkapsel.VR.Configuration.IsVrActive())
-            return Raumkapsel.VR.Input.GetLeftSecondaryButtonPressed();
+            return Raumkapsel.VR.Input.GetRightSecondaryButtonPressed();
         else
             return WasKeyPressed(Key.O);
     }

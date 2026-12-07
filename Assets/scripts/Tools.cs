@@ -24,6 +24,8 @@ namespace Leave {
 
         private int _currentTool = (int)Tool.EmptyStart;
         private int _nextTool = (int)Tool.EmptyStart;
+        private int _previewTool = (int)Tool.EmptyStart;
+        private bool _hasPreview;
 
         // allows polling for single frame tool change event
         public static bool GetToolPressed(Tool tool) => _instance != null &&
@@ -39,12 +41,30 @@ namespace Leave {
 
             int step = (InputControls.ToolCycleForward() ? 1 : 0) -
                 (InputControls.ToolCycleBackward() ? 1 : 0);
-            if (step == 0)
-                return;
-
-            _nextTool = Mathf.Clamp(_currentTool + step, (int)Tool.EmptyStart, (int)Tool.EmptyEnd);
-            if (_alma != null)
-                _alma.ShowTools();
+            if (Raumkapsel.VR.Configuration.IsVrActive())
+            {
+                if (_alma != null && _alma.IsRepairDisplayActive)
+                    return;
+                if (step != 0)
+                {
+                    _previewTool = Mathf.Clamp(_previewTool + step, (int)Tool.EmptyStart, (int)Tool.EmptyEnd);
+                    _hasPreview = true;
+                    _alma?.ShowTools();
+                    _selection?.PreviewTool((Tool)_previewTool);
+                }
+                if (!_hasPreview || !Raumkapsel.VR.Input.GetRightTriggerPressed())
+                    return;
+                _hasPreview = false;
+                _selection?.ClearPreview();
+                _nextTool = _previewTool;
+            }
+            else
+            {
+                if (step == 0)
+                    return;
+                _nextTool = Mathf.Clamp(_currentTool + step, (int)Tool.EmptyStart, (int)Tool.EmptyEnd);
+                _alma?.ShowTools();
+            }
             if (_nextTool == _currentTool)
                 return;
 
