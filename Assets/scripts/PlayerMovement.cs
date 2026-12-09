@@ -24,6 +24,10 @@ public class PlayerMovement : MonoBehaviour {
     private bool isMoving = false;
     private float flightSpeed;
     private float climbSpeed;
+    private float turnSpeed;
+    private float flightAcceleration;
+    private float climbAcceleration;
+    private float turnAcceleration;
     private GameObject vrReverseIcon;
 
     private static PlayerMovement _player;
@@ -43,6 +47,7 @@ public class PlayerMovement : MonoBehaviour {
         float deltaTime = Time.deltaTime;
         float throttle;
         float climb = 0f;
+        float turn = 0f;
         float boost = 1f;
         bool vr = Raumkapsel.VR.Configuration.IsVrActive();
         if (vr)
@@ -51,6 +56,8 @@ public class PlayerMovement : MonoBehaviour {
             {
                 flightSpeed = 0f;
                 climbSpeed = 0f;
+                turnSpeed = 0f;
+                flightAcceleration = climbAcceleration = turnAcceleration = 0f;
                 SetEnginesRunning(false);
                 UpdateVrReverseIcon(false);
                 return;
@@ -60,8 +67,7 @@ public class PlayerMovement : MonoBehaviour {
             boost = InputControls.VrBoostHeld() ? 2f : 1f;
             Vector2 stick = InputControls.FlightStick();
             climb = stick.y;
-            float stickTurn = stick.x * rotationSpeed * deltaTime;
-            transform.rotation = Quaternion.AngleAxis(stickTurn, Vector3.up) * transform.rotation;
+            turn = stick.x;
         }
         else
         {
@@ -71,15 +77,20 @@ public class PlayerMovement : MonoBehaviour {
 
         float maxSpeed = batterymanager != null && batterymanager.IsLowBattery() ? miniSpeed : forwardSpeed;
         float requestedSpeed = throttle * maxSpeed * boost * (throttle < 0f ? 0.5f : 1f);
-        float response = Mathf.Abs(requestedSpeed) > Mathf.Abs(flightSpeed) && requestedSpeed * flightSpeed >= 0f
-            ? 9f : 18f;
-        if (vr && throttle == 0f)
-            response = 32f;
-        flightSpeed = Mathf.MoveTowards(flightSpeed, requestedSpeed, response * deltaTime);
         float requestedClimb = climb * verticalSpeed;
-        float climbResponse = Mathf.Abs(requestedClimb) > Mathf.Abs(climbSpeed) &&
-            requestedClimb * climbSpeed >= 0f ? 9f : 18f;
-        climbSpeed = Mathf.MoveTowards(climbSpeed, requestedClimb, climbResponse * deltaTime);
+        if (vr)
+        {
+            flightSpeed = EaseSpeed(flightSpeed, requestedSpeed, ref flightAcceleration, 0.52f, 0.37f, deltaTime);
+            climbSpeed = EaseSpeed(climbSpeed, requestedClimb, ref climbAcceleration, 0.43f, 0.31f, deltaTime);
+            turnSpeed = EaseSpeed(turnSpeed, turn * rotationSpeed, ref turnAcceleration, 0.30f, 0.18f, deltaTime);
+            transform.rotation = Quaternion.AngleAxis(turnSpeed * deltaTime, Vector3.up) * transform.rotation;
+        }
+        else
+        {
+            float response = Mathf.Abs(requestedSpeed) > Mathf.Abs(flightSpeed) && requestedSpeed * flightSpeed >= 0f
+                ? 9f : 18f;
+            flightSpeed = Mathf.MoveTowards(flightSpeed, requestedSpeed, response * deltaTime);
+        }
         transform.position += (transform.forward * flightSpeed + Vector3.up * climbSpeed) * deltaTime;
 
         SetEnginesRunning(Mathf.Abs(throttle) > 0.01f || Mathf.Abs(climb) > 0.01f);
@@ -87,6 +98,17 @@ public class PlayerMovement : MonoBehaviour {
             UpdateVrReverseIcon(flightSpeed < -0.01f);
         else if (backwardicon != null)
             backwardicon.SetActive(flightSpeed < -0.01f);
+    }
+
+    private static float EaseSpeed(float current, float target, ref float acceleration, float rampUp, float coast, float deltaTime)
+    {
+        bool gainingSpeed = Mathf.Abs(target) > Mathf.Abs(current) && current * target >= 0f;
+        float velocity = Mathf.SmoothDamp(current, target, ref acceleration,
+            gainingSpeed ? rampUp : coast, Mathf.Infinity, deltaTime);
+        if (target != 0f || Mathf.Abs(velocity) > 0.01f)
+            return velocity;
+        acceleration = 0f;
+        return 0f;
     }
 
     private void UpdateVrReverseIcon(bool reversing)

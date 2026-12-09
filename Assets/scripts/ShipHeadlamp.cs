@@ -4,6 +4,10 @@ using UnityEngine.Rendering;
 [RequireComponent(typeof(Light))]
 public sealed class ShipHeadlamp : MonoBehaviour
 {
+    private static readonly int SpotOrigin = Shader.PropertyToID("_LeafSpotOrigin");
+    private static readonly int SpotDirection = Shader.PropertyToID("_LeafSpotDirection");
+    private static readonly int SpotShape = Shader.PropertyToID("_LeafSpotShape");
+    private static readonly int SpotColor = Shader.PropertyToID("_LeafSpotColor");
     [SerializeField] private Shader beamShader;
 
     private Light headlamp;
@@ -36,9 +40,31 @@ public sealed class ShipHeadlamp : MonoBehaviour
 
     private void Update()
     {
-        if (!Raumkapsel.VR.Input.GetLeftSecondaryButtonPressed())
-            return;
+        if (Raumkapsel.VR.Input.GetLeftPrimaryButtonPressed())
+            Toggle();
+    }
 
+    private void LateUpdate()
+    {
+        Vector3 origin = transform.position;
+        Vector3 direction = transform.forward;
+        float outer = Mathf.Cos(headlamp.spotAngle * 0.5f * Mathf.Deg2Rad);
+        float inner = Mathf.Cos(headlamp.innerSpotAngle * 0.5f * Mathf.Deg2Rad);
+        Shader.SetGlobalVector(SpotOrigin, new Vector4(origin.x, origin.y, origin.z, 1f / headlamp.range));
+        Shader.SetGlobalVector(SpotDirection, new Vector4(direction.x, direction.y, direction.z, outer));
+        Shader.SetGlobalVector(SpotShape, new Vector4(inner, headlamp.enabled ? headlamp.intensity : 0f, 0f, 0f));
+        Shader.SetGlobalColor(SpotColor, headlamp.color);
+    }
+
+    private void OnDisable()
+    {
+        Shader.SetGlobalVector(SpotShape, Vector4.zero);
+    }
+
+    public bool IsOn => headlamp.enabled;
+
+    public void Toggle()
+    {
         headlamp.enabled = !headlamp.enabled;
         if (beamRenderer != null)
             beamRenderer.enabled = headlamp.enabled;

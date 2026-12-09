@@ -14,6 +14,11 @@ public class ShowInfro : DistanceCheck
 
 
     private void Start() {
+        if (Raumkapsel.VR.Configuration.IsVrActive() &&
+            (_alma == null || GetComponentInParent<BrokenStation>() != null)) {
+            enabled = false;
+            return;
+        }
         if (target == null) {
             target = PlayerMovement.GetPlayer();
             Debug.Log( name + " Set player as target.");

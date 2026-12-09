@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 
 public class TrggleCheck : MonoBehaviour
@@ -6,56 +7,68 @@ public class TrggleCheck : MonoBehaviour
     [Header("Connection State")]
     [NonReorderable] public bool handConnect = false;
 
-    private Collider _brokenCollider;
+    private readonly HashSet<Collider> nearbyEnds = new();
     public BrokenStation BrokStat;
-    private bool isColliding = false;
 
     public struct ConnectInfo {
         public bool isConnected;
         public LineRenderer brokenLine;
         public BrokenStation brokenStation;
+        public Line strand;
     }
 
     public ConnectInfo CheckConnect() {
-        if (isColliding && _brokenCollider != null) {
-            var line = _brokenCollider.GetComponentInParent<LineRenderer>();
-            var station = _brokenCollider.GetComponentInParent<BrokenStation>();
-            if (line != null && station != null) {
-                handConnect = true;
-                BrokStat = station;
-                return new ConnectInfo { isConnected = true, brokenLine = line, brokenStation = station };
-            }
+        bool vr = Raumkapsel.VR.Configuration.IsVrActive();
+        Line nearest = null;
+        BrokenStation nearestStation = null;
+        float nearestDistance = float.PositiveInfinity;
+        foreach (Collider candidate in nearbyEnds) {
+            if (candidate == null || !candidate.enabled || !candidate.gameObject.activeInHierarchy)
+                continue;
+            var line = candidate.GetComponentInParent<Line>();
+            var station = candidate.GetComponentInParent<BrokenStation>();
+            if (line == null || line.end == null || station == null || station.isFixed() ||
+                (vr && !station.CanGrab(line)))
+                continue;
+            float distance = (transform.position - line.end.position).sqrMagnitude;
+            if (distance >= nearestDistance)
+                continue;
+            nearestDistance = distance;
+            nearest = line;
+            nearestStation = station;
         }
 
-        return new ConnectInfo { isConnected = false, brokenLine = null, brokenStation = null };
+        if (nearest == null || (vr && !nearestStation.TryGrab(nearest, this)))
+            return default;
+
+        handConnect = true;
+        BrokStat = nearestStation;
+        return new ConnectInfo {
+            isConnected = true, brokenLine = nearest.renderer(), brokenStation = nearestStation, strand = nearest
+        };
     }
 
     private void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Broken"))
-        {
-            _brokenCollider = other;
-            isColliding = true;
-        }
+            nearbyEnds.Add(other);
     }
 
+    private void OnTriggerStay(Collider other) => OnTriggerEnter(other);
 
-    private void OnTriggerExit(Collider other)
-    {
-        if (other == _brokenCollider)
-        {
-            isColliding = false;
-        }
-    }
+    private void OnTriggerExit(Collider other) => nearbyEnds.Remove(other);
 
     public void TriggerReset()
     {
-        isColliding = false;
-        _brokenCollider = null;
-
+        if (BrokStat != null)
+            BrokStat.Release(this);
         handConnect = false;
-
         BrokStat = null;
+    }
+
+    private void OnDisable() {
+        TriggerReset();
+        nearbyEnds.Clear();
     }
 }
 

@@ -48,6 +48,12 @@ namespace Raumkapsel.VR {
 
         private static ControllerState _leftControllerState;
         private static ControllerState _rightControllerState;
+        private const float GripHoldDelay = 0.22f;
+        private static float rightGripPressedAt;
+        private static bool rightGripHeld;
+        public static bool RightGripTapped { get; private set; }
+        public static bool RightGripHoldStarted { get; private set; }
+        public static bool RightGripHoldReleased { get; private set; }
 
         void Start() {
             Debug.Assert(_instance == null);
@@ -58,6 +64,11 @@ namespace Raumkapsel.VR {
 
         public static Vector3 GetHandDelta(Hand hand) {
             return hand == LeftHand ? _leftControllerState.delta : _rightControllerState.delta;
+        }
+        public static bool TryGetHandPosition(Hand hand, out Vector3 position) {
+            var state = hand == LeftHand ? _leftControllerState : _rightControllerState;
+            position = state.position;
+            return state.hasPosition;
         }
         public static Vector3 GetLeftHandDelta() => _leftControllerState.delta;
         public static Vector3 GetRightHandDelta() => _rightControllerState.delta;
@@ -107,6 +118,30 @@ namespace Raumkapsel.VR {
 
             updateState(leftHand, ref _leftControllerState);
             updateState(rightHand, ref _rightControllerState);
+            UpdateRightGripGesture(rightHand.isValid);
+        }
+
+        private static void UpdateRightGripGesture(bool valid) {
+            RightGripTapped = false;
+            RightGripHoldStarted = false;
+            RightGripHoldReleased = false;
+            if (!valid) {
+                RightGripHoldReleased = rightGripHeld;
+                rightGripHeld = false;
+                return;
+            }
+
+            if (GetRightGripPressed())
+                rightGripPressedAt = Time.unscaledTime;
+            if (GetRightGripReleased()) {
+                RightGripTapped = !rightGripHeld;
+                RightGripHoldReleased = rightGripHeld;
+                rightGripHeld = false;
+            } else if (GetRightGrip() && !rightGripHeld &&
+                Time.unscaledTime - rightGripPressedAt >= GripHoldDelay) {
+                rightGripHeld = true;
+                RightGripHoldStarted = true;
+            }
         }
 
         private void updateState(InputDevice hand, ref ControllerState prev) {

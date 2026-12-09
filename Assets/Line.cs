@@ -13,6 +13,8 @@ public class Line : MonoBehaviour {
            GetComponent<LineRenderer>().SetPosition(0, start.position);
         if (end)
             GetComponent<LineRenderer>().SetPosition(1, end.position);
+        if (TryGetComponent(out MoleculeTube tube))
+            tube.UpdateGeometry();
     }
 
     public Vector3 center() {

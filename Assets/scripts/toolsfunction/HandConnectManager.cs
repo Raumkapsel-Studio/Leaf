@@ -10,6 +10,10 @@ public class HandConnectManager : MonoBehaviour
 
     private bool connectallowed = false;
 
+    private void Start() {
+        if (Raumkapsel.VR.Configuration.IsVrActive())
+            enabled = false;
+    }
 
     void Update()  {
         var station = leftcheck.BrokStat;
