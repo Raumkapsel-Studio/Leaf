@@ -185,6 +185,10 @@ public class BrokenStation : MonoBehaviour {
     private void StartRepair(bool direct) {
         if (isconnected) return;
         isconnected = true;
+        if (direct) {
+            Raumkapsel.VR.Input.Pulse(Raumkapsel.VR.Input.LeftHand, 0.90f, 0.46f);
+            Raumkapsel.VR.Input.Pulse(Raumkapsel.VR.Input.RightHand, 0.90f, 0.46f);
+        }
 
         if (linemerge != null)
             linemerge.Play(direct);

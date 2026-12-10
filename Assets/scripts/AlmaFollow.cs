@@ -11,7 +11,7 @@ public class AlmaFollow : MonoBehaviour
     [SerializeField] private GameObject _toolPanel;
     [SerializeField] private float _toolDisplaySeconds = 3.25f;
 
-    private enum Display { Hidden, Information, Tools, Menu, Repair }
+    private enum Display { Hidden, Information, Knowledge, Tools, Menu, Repair, BoostLoad }
 
     private Vector3 _targetOnscreenPosition;
     private Vector3 _targetOffscreenPosition;
@@ -25,8 +25,17 @@ public class AlmaFollow : MonoBehaviour
     private GameObject _menu;
     private Text _menuTitle;
     private Text _menuDetail;
-    private readonly Text[] _menuRows = new Text[5];
+    private readonly Text[] _menuRows = new Text[8];
     private bool _menuRequested;
+    private bool _knowledgeRequested;
+    private GameObject _boostPanel;
+    private Text _boostPercent;
+    private Text _boostStatus;
+    private Image _boostBar;
+    private bool _boostRequested;
+    private int _lastBoostPercent = -1;
+    private int _lastBoostSeconds = -1;
+    private bool _lastBoosting;
 
     private void Start()
     {
@@ -80,6 +89,70 @@ public class AlmaFollow : MonoBehaviour
 
     public bool IsRepairDisplayActive => _repairRequested;
     public bool IsShowingInformation => _display == Display.Information;
+    public bool IsShowingKnowledge => _display == Display.Knowledge;
+    public bool IsShowingBoostLoad => _display == Display.BoostLoad;
+
+    public void ShowBoostLoad(bool visible, float load, float secondsRemaining, bool boosting)
+    {
+        if (visible)
+        {
+            if (_boostPanel == null)
+                CreateBoostPanel();
+            int percent = Mathf.FloorToInt(load * 100f + 0.0001f);
+            int seconds = Mathf.CeilToInt(secondsRemaining);
+            if (percent != _lastBoostPercent)
+                _boostPercent.text = $"{percent} %";
+            if (percent != _lastBoostPercent || seconds != _lastBoostSeconds || boosting != _lastBoosting)
+                _boostStatus.text = seconds > 0 ? $"Antrieb gesperrt · {seconds} s" :
+                    boosting ? (percent >= 90 ? "Kritisch · Boost loslassen" : "Achtung · Boost überhitzt") :
+                    "Boost aus · Antrieb kühlt ab";
+            _lastBoostPercent = percent;
+            _lastBoostSeconds = seconds;
+            _lastBoosting = boosting;
+            _boostBar.rectTransform.anchorMax = new Vector2(load, 1f);
+            _boostBar.color = seconds > 0 || percent >= 90 ? new Color(1f, 0.31f, 0.26f) :
+                new Color(1f, 0.72f, 0.31f);
+        }
+        if (_boostRequested == visible)
+            return;
+        _boostRequested = visible;
+        RefreshDisplay();
+    }
+
+    private void CreateBoostPanel()
+    {
+        RectTransform panel = CreatePanel("ALMA-Boostanzeige", new Vector2(560f, 310f));
+        _boostPanel = panel.gameObject;
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        AddLabel(panel, font, 36, 110f).text = "Power Boost";
+        _boostPercent = AddLabel(panel, font, 44, 44f);
+        var bar = new GameObject("Auslastung", typeof(RectTransform), typeof(Image));
+        bar.layer = panel.gameObject.layer;
+        var barRect = (RectTransform)bar.transform;
+        barRect.SetParent(panel, false);
+        barRect.anchoredPosition = new Vector2(0f, -23f);
+        barRect.sizeDelta = new Vector2(500f, 23f);
+        bar.GetComponent<Image>().color = new Color(0.20f, 0.25f, 0.33f);
+        bar.GetComponent<Image>().raycastTarget = false;
+        var fill = new GameObject("Füllstand", typeof(RectTransform), typeof(Image));
+        fill.layer = bar.layer;
+        var fillRect = (RectTransform)fill.transform;
+        fillRect.SetParent(barRect, false);
+        fillRect.anchorMin = Vector2.zero;
+        fillRect.anchorMax = Vector2.one;
+        fillRect.offsetMin = Vector2.zero;
+        fillRect.offsetMax = Vector2.zero;
+        _boostBar = fill.GetComponent<Image>();
+        _boostBar.raycastTarget = false;
+        _boostStatus = AddLabel(panel, font, 25, -94f);
+        _boostPanel.SetActive(false);
+    }
+
+    public void ShowKnowledge(bool visible)
+    {
+        _knowledgeRequested = visible;
+        RefreshDisplay();
+    }
 
     public void ShowMenu(string title, string detail, string[] entries, int selected, bool warning = false)
     {
@@ -95,6 +168,9 @@ public class AlmaFollow : MonoBehaviour
             row.gameObject.SetActive(i < entries.Length);
             if (i >= entries.Length)
                 continue;
+            bool compact = entries.Length > 5;
+            row.fontSize = compact ? 25 : 30;
+            row.rectTransform.anchoredPosition = new Vector2(0f, compact ? 76f - i * 31f : 54f - i * 44f);
             row.text = i == selected ? "›  " + entries[i] : "    " + entries[i];
             row.color = i == selected ? new Color(0.35f, 0.96f, 1f) : Color.white;
         }
@@ -110,26 +186,34 @@ public class AlmaFollow : MonoBehaviour
 
     private void CreateMenu()
     {
+        var rect = CreatePanel("ALMA-Menü", new Vector2(560f, 400f));
+        _menu = rect.gameObject;
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _menuTitle = AddLabel(rect, font, 38, 163f);
+        _menuDetail = AddLabel(rect, font, 24, 112f);
+        _menuDetail.rectTransform.sizeDelta = new Vector2(500f, 61f);
+        for (int i = 0; i < _menuRows.Length; i++)
+            _menuRows[i] = AddLabel(rect, font, 30, 54f - i * 44f);
+        AddLabel(rect, font, 21, -169f).text = "A/B  Blättern   Trigger  OK   Rechter Grip  Schließen";
+        _menu.SetActive(false);
+    }
+
+    private RectTransform CreatePanel(string name, Vector2 size)
+    {
         var toolRect = (RectTransform)_toolPanel.transform;
-        _menu = new GameObject("ALMA-Menü", typeof(RectTransform), typeof(Image));
-        _menu.layer = _toolPanel.layer;
-        var rect = (RectTransform)_menu.transform;
+        var panel = new GameObject(name, typeof(RectTransform), typeof(Image));
+        panel.layer = _toolPanel.layer;
+        var rect = (RectTransform)panel.transform;
         rect.SetParent(toolRect.parent, false);
         rect.localPosition = toolRect.localPosition;
         rect.localRotation = toolRect.localRotation;
         rect.localScale = toolRect.localScale * 2f;
-        rect.sizeDelta = new Vector2(560f, 400f);
-        var background = _menu.GetComponent<Image>();
+        rect.sizeDelta = size;
+        var background = panel.GetComponent<Image>();
         background.color = new Color(0.035f, 0.09f, 0.14f, 0.98f);
         background.raycastTarget = false;
 
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        _menuTitle = AddLabel(rect, font, 38, 163f);
-        _menuDetail = AddLabel(rect, font, 24, 115f);
-        for (int i = 0; i < _menuRows.Length; i++)
-            _menuRows[i] = AddLabel(rect, font, 30, 65f - i * 44f);
-        AddLabel(rect, font, 21, -169f).text = "A/B  Blättern   Trigger  OK   Rechter Grip  Schließen";
-        _menu.SetActive(false);
+        return rect;
     }
 
     private static Text AddLabel(RectTransform parent, Font font, int size, float y)
@@ -151,15 +235,17 @@ public class AlmaFollow : MonoBehaviour
 
     private void RefreshDisplay()
     {
-        Display wanted = _repairRequested ? Display.Repair :
+        Display wanted = _boostRequested ? Display.BoostLoad :
+            _repairRequested ? Display.Repair :
+            _knowledgeRequested ? Display.Knowledge :
             _menuRequested ? Display.Menu :
             Time.time < _toolDisplayUntil ? Display.Tools :
             _informationRequested ? Display.Information : Display.Hidden;
         if (_display == wanted)
             return;
 
-        bool wasOverlay = _display is Display.Tools or Display.Repair or Display.Menu;
-        bool showOverlay = wanted is Display.Tools or Display.Repair or Display.Menu;
+        bool wasOverlay = _display is Display.Tools or Display.Repair or Display.Menu or Display.BoostLoad;
+        bool showOverlay = wanted is Display.Tools or Display.Repair or Display.Menu or Display.BoostLoad;
         if (_informationGroups != null && wasOverlay != showOverlay)
         {
             for (int i = 0; i < _informationGroups.Length; i++)
@@ -176,7 +262,7 @@ public class AlmaFollow : MonoBehaviour
         SetToolPanelVisible(wanted == Display.Tools && _projection.activeSelf);
         if (_menu != null)
             _menu.SetActive(wanted == Display.Menu && _projection.activeSelf);
-        if (wanted == Display.Repair)
+        if (wanted is Display.Repair or Display.BoostLoad)
         {
             StopAllCoroutines();
             _target.localPosition = _targetOnscreenPosition;
@@ -190,6 +276,8 @@ public class AlmaFollow : MonoBehaviour
             StopAllCoroutines();
             StartCoroutine(AnimateView(wanted != Display.Hidden));
         }
+        if (_boostPanel != null)
+            _boostPanel.SetActive(wanted == Display.BoostLoad && _projection.activeSelf);
     }
 
     private void SetToolPanelVisible(bool visible)

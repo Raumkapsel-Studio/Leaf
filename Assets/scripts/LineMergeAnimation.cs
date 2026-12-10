@@ -94,14 +94,18 @@ public class LineMergeAnimation : MonoBehaviour {
         if (materials.Length == 0)
             yield break;
         Color[] originalColors = materials.Select(material => material.color).ToArray();
+        float[] distances = affected.Select(renderer => Vector3.Distance(renderer.bounds.center, target)).ToArray();
+        float farthest = Mathf.Max(0.01f, distances.Max());
 
         time = 0.0f;
-        const float MoleculeColorDuration = 2.5f;
-        while (time <= MoleculeColorDuration) {
+        const float waveTravel = 3.2f;
+        const float fadeDuration = 1.15f;
+        while (time <= waveTravel + fadeDuration) {
             time += Time.deltaTime;
-            float nrm = Mathf.Clamp01(time / MoleculeColorDuration);
 
             for (int i = 0; i < materials.Length; i++) {
+                float delay = waveTravel * distances[i] / farthest;
+                float nrm = Mathf.Clamp01((time - delay) / fadeDuration);
                 materials[i].color = Color.Lerp(originalColors[i], _finalMoleColor, Raumkapsel.Ease.CubicInOut(nrm));
                 MoleculeTube.RefreshColor(affected[i]);
             }

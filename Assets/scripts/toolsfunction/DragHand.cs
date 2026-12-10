@@ -77,6 +77,7 @@ public class DragHand : MonoBehaviour {
                         dockPoseTracked = Raumkapsel.VR.Input.TryGetHandPosition(Controller, out dockedHandPosition);
                     }
                     handanim.SetTrigger("IsCatched");
+                    Raumkapsel.VR.Input.Pulse(Controller, 0.62f, 0.20f);
                     _state = State.Connected;
                     GetComponent<AudioSource>().Play();
                     if (vr)

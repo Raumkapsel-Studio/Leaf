@@ -19,6 +19,38 @@ namespace Raumkapsel.VR {
 
         public static Hand LeftHand = XRNode.LeftHand;
         public static Hand RightHand = XRNode.RightHand;
+        private static float leftFeedbackUntil;
+        private static float rightFeedbackUntil;
+        private static bool leftFlightFeedback;
+        private static bool rightFlightFeedback;
+
+        public static void Pulse(Hand hand, float amplitude, float duration, bool flight = false) {
+            if (!Configuration.IsVrActive())
+                return;
+            ref float feedbackUntil = ref (hand == LeftHand ? ref leftFeedbackUntil : ref rightFeedbackUntil);
+            ref bool flightFeedback = ref (hand == LeftHand ? ref leftFlightFeedback : ref rightFlightFeedback);
+            float now = Time.unscaledTime;
+            if (flight && !flightFeedback && now < feedbackUntil)
+                return;
+            var device = InputDevices.GetDeviceAtXRNode(hand);
+            if (device.TryGetHapticCapabilities(out var capabilities) && capabilities.supportsImpulse &&
+                device.SendHapticImpulse(0, amplitude, duration)) {
+                feedbackUntil = now + duration;
+                flightFeedback = flight;
+            }
+        }
+
+        public static void StopFlightHaptics(Hand hand) {
+            ref bool active = ref (hand == LeftHand ? ref leftFlightFeedback : ref rightFlightFeedback);
+            if (!active)
+                return;
+            InputDevices.GetDeviceAtXRNode(hand).StopHaptics();
+            active = false;
+            if (hand == LeftHand)
+                leftFeedbackUntil = 0f;
+            else
+                rightFeedbackUntil = 0f;
+        }
 
         struct ControllerState {
             public enum ButtonState {

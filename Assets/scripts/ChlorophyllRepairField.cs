@@ -22,12 +22,26 @@ public sealed class ChlorophyllRepairField : MonoBehaviour
             cluster.Unsubscribe();
     }
 
+    private void Update()
+    {
+        if (clusters == null)
+            return;
+        foreach (var cluster in clusters)
+            cluster.UpdateWave(Time.time);
+    }
+
     private sealed class Cluster
     {
         private readonly BrokenStation[] stations;
         private readonly ChlorophyllBondGraph graph;
         private readonly ChlorophyllBondGraph.Bond seed;
         private readonly (Renderer renderer, int node)[] atoms;
+        private readonly HashSet<Renderer> scheduled = new();
+        private readonly List<(Renderer renderer, float start)> wave = new();
+        private readonly MaterialPropertyBlock properties = new();
+        private const float StepDelay = 0.22f;
+        private const float FadeTime = 0.9f;
+        private float waveEnd;
 
         public Cluster(Transform root)
         {
@@ -46,6 +60,12 @@ public sealed class ChlorophyllRepairField : MonoBehaviour
             seed = graph.At(source).FirstOrDefault(Intact);
             foreach (var station in stations)
                 station.Repaired += RefreshColor;
+            foreach (var bond in graph.Bonds)
+                Tint(bond.Renderer, bond == seed ? 1f : 0f, properties);
+            foreach (var (renderer, _) in atoms)
+                Tint(renderer, 0f, properties);
+            if (seed != null)
+                scheduled.Add(seed.Renderer);
             RefreshColor();
         }
 
@@ -60,17 +80,62 @@ public sealed class ChlorophyllRepairField : MonoBehaviour
             HashSet<int> reached = seed == null ? new() : graph.Reach(seed.A, bond => Intact(bond) || bond.Repair.IsJoined);
             bool carriesRepair = graph.Bonds.Any(bond => bond.Repair != null && bond.Repair.IsJoined &&
                 reached.Contains(bond.A) && reached.Contains(bond.B));
-            var properties = new MaterialPropertyBlock();
+            if (!carriesRepair)
+                return;
+
+            var depth = new Dictionary<int, int> { [seed.A] = 0, [seed.B] = 0 };
+            var frontier = new Queue<int>(depth.Keys);
+            while (frontier.TryDequeue(out int current))
+            {
+                foreach (var bond in graph.At(current))
+                {
+                    if (!Intact(bond) && !bond.Repair.IsJoined)
+                        continue;
+                    int next = bond.Other(current);
+                    if (depth.TryAdd(next, depth[current] + 1))
+                        frontier.Enqueue(next);
+                }
+            }
+
+            var additions = new List<(Renderer renderer, int depth)>();
             foreach (var bond in graph.Bonds)
-                Tint(bond.Renderer, bond == seed ||
-                    (carriesRepair && reached.Contains(bond.A) && reached.Contains(bond.B)), properties);
+                if ((Intact(bond) || bond.Repair.IsJoined) &&
+                    depth.TryGetValue(bond.A, out int a) && depth.TryGetValue(bond.B, out int b) &&
+                    scheduled.Add(bond.Renderer))
+                    additions.Add((bond.Renderer, Mathf.Min(a, b)));
             foreach (var (renderer, node) in atoms)
-                Tint(renderer, carriesRepair && reached.Contains(node), properties);
+                if (depth.TryGetValue(node, out int steps) && scheduled.Add(renderer))
+                    additions.Add((renderer, steps));
+            if (additions.Count == 0)
+                return;
+
+            int first = additions.Min(item => item.depth);
+            float start = Mathf.Max(Time.time, waveEnd);
+            foreach (var item in additions)
+            {
+                float arrival = start + (item.depth - first) * StepDelay;
+                wave.Add((item.renderer, arrival));
+                waveEnd = Mathf.Max(waveEnd, arrival + FadeTime);
+            }
+        }
+
+        public void UpdateWave(float now)
+        {
+            for (int i = wave.Count - 1; i >= 0; i--)
+            {
+                var (renderer, start) = wave[i];
+                if (now < start)
+                    continue;
+                float progress = Mathf.Clamp01((now - start) / FadeTime);
+                Tint(renderer, Mathf.SmoothStep(0f, 1f, progress), properties);
+                if (progress >= 1f)
+                    wave.RemoveAt(i);
+            }
         }
 
         private static bool Intact(ChlorophyllBondGraph.Bond bond) => bond.Repair == null;
 
-        private static void Tint(Renderer renderer, bool green, MaterialPropertyBlock properties)
+        private static void Tint(Renderer renderer, float progress, MaterialPropertyBlock properties)
         {
             var material = renderer.sharedMaterial;
             if (material == null)
@@ -78,7 +143,7 @@ public sealed class ChlorophyllRepairField : MonoBehaviour
             int property = material.HasProperty(BaseColorProperty) ? BaseColorProperty : ColorProperty;
             if (!material.HasProperty(property))
                 return;
-            Color tint = green ? LineMergeAnimation.RepairedColor : LineMergeAnimation.BrokenColor;
+            Color tint = Color.Lerp(LineMergeAnimation.BrokenColor, LineMergeAnimation.RepairedColor, progress);
             tint.a = material.GetColor(property).a;
             renderer.GetPropertyBlock(properties);
             properties.SetColor(property, tint);

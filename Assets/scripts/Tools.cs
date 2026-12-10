@@ -24,16 +24,23 @@ namespace Leave {
 
         private int _currentTool = (int)Tool.EmptyStart;
         private int _nextTool = (int)Tool.EmptyStart;
-        private enum MenuPage { Closed, Main, Tools, Progress, Options, RepairAlert }
+        private enum MenuPage { Closed, Main, Tools, Progress, Options, RepairAlert, Levels }
         private MenuPage _page;
         private int _row;
         private ShipHeadlamp _headlamp;
         private BrokenStation[] _repairStations;
         private BrokenStation _nearbyRepair;
+        private MenuPage _pageBeforeAlert;
+        private int _rowBeforeAlert;
         private const float AlertRange = 7f;
         private const float AlertExitRange = 9f;
         private static readonly string[] MainEntries = { "Werkzeuge", "Spielstand", "Optionen", "Schließen" };
         private static readonly string[] AlertEntries = { "Menü öffnen" };
+        private static readonly string[] LevelEntries = {
+            "00  Flugstunde", "01  Subatomar", "02  Atomar", "03  Molekular",
+            "04  Mikroskopisch – Zellulär", "05  Blattgewebe", "06  Makroskopisch", "Zurück"
+        };
+        private const int CurrentLevelRow = 3;
         private static readonly string[] ToolEntries = { "Kein Werkzeug", "Staub", "Blitz", "Greifarme", "Zurück" };
         private static readonly Tool[] ToolChoices = { Tool.EmptyStart, Tool.Staub, Tool.Blitz, Tool.Arms };
 
@@ -76,6 +83,17 @@ namespace Leave {
             if (_alma == null)
                 return;
             UpdateRepairAlert();
+            if (_alma.IsShowingBoostLoad)
+                return;
+            bool confirm = Raumkapsel.VR.Input.GetRightTriggerPressed();
+            if (_alma.IsShowingKnowledge) {
+                if (confirm || Raumkapsel.VR.Input.RightGripTapped) {
+                    if (confirm && (_page is MenuPage.Closed or MenuPage.RepairAlert))
+                        OpenPage(MenuPage.Main);
+                    _alma.ShowKnowledge(false);
+                }
+                return;
+            }
             if (Raumkapsel.VR.Input.RightGripTapped) {
                 if (_page != MenuPage.Closed) {
                     CloseMenu(hideInformation: true);
@@ -86,7 +104,6 @@ namespace Leave {
                 }
                 return;
             }
-            bool confirm = Raumkapsel.VR.Input.GetRightTriggerPressed();
             if (_page is MenuPage.Closed or MenuPage.RepairAlert) {
                 if (confirm)
                     OpenPage(MenuPage.Main);
@@ -97,7 +114,8 @@ namespace Leave {
                 int count = _page switch {
                     MenuPage.Main => MainEntries.Length,
                     MenuPage.Tools => ToolEntries.Length,
-                    MenuPage.Options when _headlamp != null => 2,
+                    MenuPage.Options => _headlamp != null ? 3 : 2,
+                    MenuPage.Levels => LevelEntries.Length,
                     _ => 1
                 };
                 _row = (_row + step + count) % count;
@@ -117,9 +135,20 @@ namespace Leave {
                     _nextTool = (int)ToolChoices[_row];
                     CloseMenu();
                     break;
-                case MenuPage.Options when _headlamp != null && _row == 0:
+                case MenuPage.Options when _row == 0:
+                    OpenPage(MenuPage.Levels, CurrentLevelRow);
+                    break;
+                case MenuPage.Options when _headlamp != null && _row == 1:
                     _headlamp.Toggle();
                     RefreshMenu();
+                    break;
+                case MenuPage.Levels when _row == LevelEntries.Length - 1:
+                    OpenPage(MenuPage.Options);
+                    break;
+                case MenuPage.Levels when _row == CurrentLevelRow:
+                    CloseMenu();
+                    break;
+                case MenuPage.Levels:
                     break;
                 default:
                     int mainRow = (int)_page - (int)MenuPage.Tools;
@@ -149,9 +178,17 @@ namespace Leave {
                 return;
             _nearbyRepair = nearest;
             if (nearest == null) {
-                if (_page == MenuPage.RepairAlert)
-                    CloseMenu();
-            } else if (_page == MenuPage.Closed) {
+                if (_page == MenuPage.RepairAlert) {
+                    if (_pageBeforeAlert == MenuPage.Closed)
+                        CloseMenu();
+                    else
+                        OpenPage(_pageBeforeAlert, _rowBeforeAlert);
+                }
+            } else {
+                if (_page != MenuPage.RepairAlert) {
+                    _pageBeforeAlert = _page;
+                    _rowBeforeAlert = _row;
+                }
                 OpenPage(MenuPage.RepairAlert);
             }
         }
@@ -193,12 +230,26 @@ namespace Leave {
                         if (station.isFixed())
                             repaired++;
                     }
-                    _alma.ShowMenu("Spielstand", $"Reparierte Bruchstellen   {repaired} / {total}", new[] { "Zurück" }, _row);
+                    int knowledgeTotal = 0;
+                    int knowledgeFound = 0;
+                    foreach (var sphere in FindObjectsByType<ShowHinweis>(FindObjectsSortMode.None)) {
+                        if (!sphere.IsKnowledgePoint)
+                            continue;
+                        knowledgeTotal++;
+                        if (sphere.IsDiscovered)
+                            knowledgeFound++;
+                    }
+                    _alma.ShowMenu("Spielstand", $"Bruchstellen   {repaired} / {total}\nWissenskugeln   {knowledgeFound} / {knowledgeTotal}", new[] { "Zurück" }, _row);
                     break;
                 case MenuPage.Options:
-                    var entries = _headlamp == null ? new[] { "Zurück" } :
-                        new[] { _headlamp.IsOn ? "Scheinwerfer ausschalten" : "Scheinwerfer einschalten", "Zurück" };
+                    var entries = _headlamp == null ? new[] { "Level", "Zurück" } :
+                        new[] { "Level", _headlamp.IsOn ? "Scheinwerfer ausschalten" : "Scheinwerfer einschalten", "Zurück" };
                     _alma.ShowMenu("Optionen", null, entries, _row);
+                    break;
+                case MenuPage.Levels:
+                    string status = _row == CurrentLevelRow ? "Aktuelles Level" :
+                        _row == LevelEntries.Length - 1 ? null : "In Vorbereitung";
+                    _alma.ShowMenu("Level", status, LevelEntries, _row);
                     break;
             }
         }
