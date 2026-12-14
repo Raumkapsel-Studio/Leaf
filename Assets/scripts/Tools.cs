@@ -48,7 +48,7 @@ namespace Leave {
         private static readonly string[] MainEntries = { "Werkzeuge", "Spielstand", "Level", "Optionen" };
         private static readonly string[] AlertEntries = { "Menü öffnen" };
         private static readonly string[] LevelEntries = {
-            "00  Ökosystem", "01  Subatomar", "02  Atomar", "03  Ökosystem",
+            "00  Flugstunde", "01  Subatomar", "02  Atomar", "03  Molekular",
             "04  Mikroskopisch – Zellulär", "05  Blattgewebe", "06  Makroskopisch", "Zurück"
         };
         private const int CurrentLevelRow = 3;
@@ -297,7 +297,7 @@ namespace Leave {
                     break;
                 case MenuPage.Progress:
                     if (_flightLesson.IsActive) {
-                        _alma.ShowMenu("00 Ökosystem", $"Wissenskugeln   {_flightLesson.Collected} / {_flightLesson.Total}",
+                        _alma.ShowMenu("00 Flugstunde", $"Wissenskugeln   {_flightLesson.Collected} / {_flightLesson.Total}",
                             new[] { "Zurück" }, _row);
                         break;
                     }
@@ -314,7 +314,8 @@ namespace Leave {
                     _alma.ShowMenu("Optionen", null, entries, _row);
                     break;
                 case MenuPage.Levels:
-                    string status = LevelRoom.Available(_row) ? (_flightLesson.IsActive ? "Zurück zu 03 Ökosystem" : "Aktuelles Level") :
+                    string status = _row == 0 ? (_flightLesson.IsActive ? "Aktuelles Level" : "Tutorial starten") :
+                        _row == CurrentLevelRow ? (_flightLesson.IsActive ? "Zurück zu 03 Molekular" : "Aktuelles Level") :
                         _row == LevelEntries.Length - 1 ? null : "In Vorbereitung";
                     _alma.ShowMenu("Level", status, LevelEntries, _row);
                     break;

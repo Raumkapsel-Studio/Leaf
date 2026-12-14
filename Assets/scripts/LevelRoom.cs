@@ -19,8 +19,8 @@ public sealed class LevelRoom : MonoBehaviour
     private static readonly Vector3 Origin = new(0f, 600f, 0f);
     private static readonly Vector3 Dock = new(0f, 2.45f, 3.05f);
     private static readonly string[] Names = {
-        "00  Ökosystem", "01  Subatomar", "02  Atomar", "03  Ökosystem",
-        "04  Mikroskopisch", "05  Blattgewebe", "06  Makroskopisch"
+        "00  Flugstunde", "01  Subatomar", "02  Atomar", "03  Molekular",
+        "04  Mikroskopisch – Zellulär", "05  Blattgewebe", "06  Makroskopisch"
     };
     private static readonly Color Mint = new(0.35f, 0.94f, 0.74f);
     private static readonly Color Pink = new(1f, 0.36f, 0.62f);
@@ -163,7 +163,7 @@ public sealed class LevelRoom : MonoBehaviour
         status.text = Available(index) ? "Zielen und Trigger drücken" : "";
     }
 
-    internal static bool Available(int index) => index == 3;
+    internal static bool Available(int index) => index == 0 || index == 3;
 
     private void BuildRoom()
     {

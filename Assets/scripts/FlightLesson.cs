@@ -45,7 +45,7 @@ public sealed class FlightLesson : MonoBehaviour
         cameraRig = FindAnyObjectByType<CameraFollow>();
         returnPosition = ship.transform.position;
         returnRotation = ship.transform.rotation;
-        course = new GameObject("00 Ökosystem");
+        course = new GameObject("00 Flugstunde");
         course.transform.position = new Vector3(0f, 340f, 0f);
         Collected = 0;
         spheres = new MeshRenderer[Total];
@@ -117,7 +117,7 @@ public sealed class FlightLesson : MonoBehaviour
         if (Collected < Total)
             SetActiveColor(Collected, true);
         hints.AssignTexts(Collected == Total
-            ? $"00 Ökosystem abgeschlossen!\n{Total} von {Total} Kugeln gesammelt. Unter Level, 03 Ökosystem geht es zurück."
+            ? $"Flugstunde abgeschlossen!\n{Total} von {Total} Kugeln gesammelt. Über Level → 03 Molekular geht es zurück."
             : $"{Collected}/{Total} gesammelt · {Route[Collected].hint}");
         alma.ShowKnowledge(true);
     }
