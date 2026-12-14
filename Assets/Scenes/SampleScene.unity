@@ -43908,6 +43908,8 @@ GameObject:
   - component: {fileID: 438807432}
   - component: {fileID: 438807436}
   - component: {fileID: 438807437}
+  - component: {fileID: 619100011}
+  - component: {fileID: 619100012}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -44128,6 +44130,8 @@ MonoBehaviour:
   _toolSwitchSource: {fileID: 438807437}
   _alma: {fileID: 846562653}
   _selection: {fileID: 1246040741}
+  _flightLesson: {fileID: 619100011}
+  _levelRoom: {fileID: 619100012}
 --- !u!82 &438807437
 AudioSource:
   m_ObjectHideFlags: 0
@@ -88532,6 +88536,7 @@ MonoBehaviour:
   _target: {fileID: 1936839488}
   _projection: {fileID: 483910451}
   _almaVisual: {fileID: 1175427962}
+  _visibleVoiceRing: {fileID: 619100010}
   _informationPanels:
   - {fileID: 2026067127}
   - {fileID: 944371316}
@@ -223461,6 +223466,44 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   tubeShader: {fileID: 4800000, guid: 1e5e9dd62a7b4101af0a564d6ef06f82, type: 3}
   animatedLineMaterial: {fileID: 2100000, guid: 54b748eed55ec4542a2d9760d9bf3618, type: 2}
+--- !u!4 &619100010 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3747164854636282690, guid: 6ce00df16b88b43d88ac5117df4472c0, type: 3}
+  m_PrefabInstance: {fileID: 539887234}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &619100011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 438807429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2358f1dade3f4fdc8fdb34065ae0970b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  knowledgeSphere: {fileID: 459628645000049646, guid: 9ea9b94e94d3544ff9e3e184b33b7a48, type: 3}
+  hints: {fileID: 944371318}
+  alma: {fileID: 846562653}
+--- !u!114 &619100012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 438807429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 181ccb59670a4a048d661b387fa9d11c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  leftController: {fileID: 827722702}
+  rightController: {fileID: 80592965}
+  leftModel: {fileID: 919132149155446097, guid: 2b1aaafc31655024394d83dc00911c1c, type: 3}
+  rightModel: {fileID: 919132149155446097, guid: deed68a7fd2e9234899298cf80fae7ad, type: 3}
+  alma: {fileID: 846562653}
+  moleculeMaterial: {fileID: 2100000, guid: f1cf237beb6ef44dea4053e244703af1, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

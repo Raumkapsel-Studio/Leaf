@@ -14,6 +14,7 @@ public class ShowHinweis : DistanceCheck
     public bool IsDiscovered { get; private set; }
     public bool IsKnowledgePoint => hinweiscode != null && hinweismanager != null && _alma != null;
     private BatteryManager batterymanager;
+    public void PlayDiscoveryWave() => StartCoroutine(DiscoveryWave());
 
 
     private void Start()
@@ -33,7 +34,7 @@ public class ShowHinweis : DistanceCheck
         {
             IsDiscovered = true;
             batterymanager?.GetHinweisEnergy();
-            StartCoroutine(DiscoveryWave());
+            PlayDiscoveryWave();
         }
 
         _alma.ShowKnowledge(true);

@@ -150,6 +150,14 @@ public class CameraFollow : MonoBehaviour
         ApplyVrView();
     }
 
+    public void SnapToShip()
+    {
+        if (inCockpit && cockpitSeat != null)
+            ApplyCockpitView();
+        else
+            PlaceFixedView();
+    }
+
     private void ApplyVrView()
     {
         Vector3 offset = fixedHeading * (Vector3.back * distance) + Vector3.up * height;

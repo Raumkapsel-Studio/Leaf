@@ -15,7 +15,7 @@ public class EyeAnimation : MonoBehaviour
     {
         _scalevalue = transform.localScale.x;
 
-        InvokeRepeating("DebugMethod", 0f, idleTime);
+        InvokeRepeating(nameof(Blink), 0f, idleTime);
     }
 
     public void resetAnimation()
@@ -26,7 +26,7 @@ public class EyeAnimation : MonoBehaviour
 
 
 
-    void DebugMethod()
+    public void Blink()
     {
         startTime = Time.time;
     }

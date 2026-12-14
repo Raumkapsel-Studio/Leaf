@@ -7,6 +7,7 @@ public class AlmaFollow : MonoBehaviour
     [SerializeField] private Transform _target;
     [SerializeField] private GameObject _projection;
     [SerializeField] private GameObject _almaVisual;
+    [SerializeField] private Transform _visibleVoiceRing;
     [SerializeField] private GameObject[] _informationPanels;
     [SerializeField] private GameObject _toolPanel;
     [SerializeField] private float _toolDisplaySeconds = 3.25f;
@@ -27,7 +28,31 @@ public class AlmaFollow : MonoBehaviour
     private Text _menuDetail;
     private readonly Text[] _menuRows = new Text[8];
     private bool _menuRequested;
+    private bool _errorVoicePending;
+    private AudioSource _voiceSource;
+    private float[] _voiceSamples;
+    private Vector3 _ringRestScale;
+    private Quaternion _ringRestRotation;
+    private float _ringVoiceLevel;
     private bool _knowledgeRequested;
+    private bool _inLevelRoom;
+
+    public void SetRoomPosition(Vector3? position)
+    {
+        StopAllCoroutines();
+        _inLevelRoom = position.HasValue;
+        _projection.SetActive(false);
+        _almaVisual.SetActive(_inLevelRoom);
+        if (position.HasValue)
+            transform.position = position.Value;
+        else
+        {
+            _target.localPosition = _targetOffscreenPosition;
+            transform.position = _target.position;
+            _display = Display.Hidden;
+            RefreshDisplay();
+        }
+    }
     private GameObject _boostPanel;
     private Text _boostPercent;
     private Text _boostStatus;
@@ -44,6 +69,11 @@ public class AlmaFollow : MonoBehaviour
         _target.localPosition = _targetOffscreenPosition;
         _projection.SetActive(false);
         _almaVisual.SetActive(false);
+        if (_visibleVoiceRing != null)
+        {
+            _ringRestScale = _visibleVoiceRing.localScale;
+            _ringRestRotation = _visibleVoiceRing.localRotation;
+        }
 
         if (_informationPanels != null)
         {
@@ -160,6 +190,7 @@ public class AlmaFollow : MonoBehaviour
             CreateMenu();
 
         _menuTitle.text = title;
+        _errorVoicePending = warning;
         _menuTitle.color = warning ? new Color(1f, 0.39f, 0.34f) : Color.white;
         _menuDetail.text = detail ?? string.Empty;
         for (int i = 0; i < _menuRows.Length; i++)
@@ -180,6 +211,7 @@ public class AlmaFollow : MonoBehaviour
 
     public void CloseMenu()
     {
+        _errorVoicePending = false;
         _menuRequested = false;
         RefreshDisplay();
     }
@@ -190,8 +222,8 @@ public class AlmaFollow : MonoBehaviour
         _menu = rect.gameObject;
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         _menuTitle = AddLabel(rect, font, 38, 163f);
-        _menuDetail = AddLabel(rect, font, 24, 112f);
-        _menuDetail.rectTransform.sizeDelta = new Vector2(500f, 61f);
+        _menuDetail = AddLabel(rect, font, 22, 111f);
+        _menuDetail.rectTransform.sizeDelta = new Vector2(500f, 82f);
         for (int i = 0; i < _menuRows.Length; i++)
             _menuRows[i] = AddLabel(rect, font, 30, 54f - i * 44f);
         AddLabel(rect, font, 21, -169f).text = "A/B  Blättern   Trigger  OK   Rechter Grip  Schließen";
@@ -321,11 +353,73 @@ public class AlmaFollow : MonoBehaviour
 
     private void Update()
     {
+        if (_inLevelRoom)
+        {
+            FaceViewer();
+            return;
+        }
         if (_display == Display.Tools && Time.time >= _toolDisplayUntil)
             RefreshDisplay();
 
         transform.position = Vector3.Lerp(transform.position, _target.position, Time.deltaTime * 14.5f);
         FaceViewer();
+        if (_errorVoicePending && _menu != null && _menu.activeInHierarchy && _projection.activeInHierarchy)
+            PlayErrorVoice();
+        UpdateVoiceRing();
+    }
+
+    private void PlayErrorVoice()
+    {
+        _errorVoicePending = false;
+        if (_voiceSource == null)
+        {
+            _voiceSource = gameObject.AddComponent<AudioSource>();
+            _voiceSource.playOnAwake = false;
+            _voiceSource.spatialBlend = 0f;
+            _voiceSource.clip = Resources.Load<AudioClip>("AlmaError");
+            if (_voiceSource.clip != null)
+            {
+                var clip = _voiceSource.clip;
+                _voiceSamples = new float[clip.samples * clip.channels];
+                if (!clip.GetData(_voiceSamples, 0))
+                    _voiceSamples = null;
+            }
+            foreach (var ring in _almaVisual.GetComponentsInChildren<Weltenzimmer.LineDrag>(true))
+                ring.FollowVoice(_voiceSource);
+        }
+        if (_voiceSource.clip == null)
+            return;
+
+        foreach (var eye in _almaVisual.GetComponentsInChildren<EyeAnimation>())
+        {
+            if (!eye.isActiveAndEnabled)
+                continue;
+            eye.Blink();
+            break;
+        }
+        _voiceSource.Play();
+    }
+
+    private void UpdateVoiceRing()
+    {
+        if (_visibleVoiceRing == null || _voiceSource == null)
+            return;
+
+        float target = 0f;
+        if (_voiceSource.isPlaying && _voiceSamples != null)
+        {
+            var clip = _voiceSource.clip;
+            int start = Mathf.Min(_voiceSamples.Length - 1, _voiceSource.timeSamples * clip.channels);
+            int end = Mathf.Min(_voiceSamples.Length, start + clip.frequency * clip.channels / 35);
+            float energy = 0f;
+            for (int i = start; i < end; i++)
+                energy += _voiceSamples[i] * _voiceSamples[i];
+            target = Mathf.Clamp01(Mathf.Sqrt(energy / (end - start)) * 6f);
+        }
+        float response = target > _ringVoiceLevel ? 32f : 15f;
+        _ringVoiceLevel = Mathf.Lerp(_ringVoiceLevel, target, 1f - Mathf.Exp(-response * Time.deltaTime));
+        _visibleVoiceRing.localScale = _ringRestScale * (1f + 0.30f * _ringVoiceLevel);
+        _visibleVoiceRing.localRotation = _ringRestRotation * Quaternion.Euler(10f * _ringVoiceLevel, 0f, 0f);
     }
 
     private void FaceViewer()

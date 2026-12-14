@@ -110,6 +110,7 @@ namespace Raumkapsel.VR {
         public static bool GetLeftStickClick() => _leftControllerState.stickClick;
         public static bool GetRightStickClickPressed() => _rightControllerState.stickClickPressed;
         public static bool GetRightTriggerPressed() => _rightControllerState.triggerPressed;
+        public static bool GetLeftTriggerPressed() => _leftControllerState.triggerPressed;
 
         public static bool GetLeftTrigger() => _leftControllerState.triggerButton;
         public static bool GetRightTrigger() => _rightControllerState.triggerButton;

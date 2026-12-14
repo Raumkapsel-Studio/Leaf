@@ -46,6 +46,15 @@ public class PlayerMovement : MonoBehaviour {
 
     static public Transform GetPlayer() => _player.transform;
 
+    public void Relocate(Vector3 position, Quaternion rotation)
+    {
+        transform.SetPositionAndRotation(position, rotation);
+        flightSpeed = climbSpeed = turnSpeed = 0f;
+        flightAcceleration = climbAcceleration = turnAcceleration = 0f;
+        SetEnginesRunning(false);
+        UpdateFlightHaptics(false);
+    }
+
     private void Start()
     {
         _player = this;

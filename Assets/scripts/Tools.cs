@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Linq;
 
 namespace Leave {
 
@@ -21,23 +22,33 @@ namespace Leave {
         [SerializeField] private AudioSource _toolSwitchSource;
         [SerializeField] private AlmaFollow _alma;
         [SerializeField] private SelectTools _selection;
+        [SerializeField] private FlightLesson _flightLesson;
+        [SerializeField] private LevelRoom _levelRoom;
 
         private int _currentTool = (int)Tool.EmptyStart;
         private int _nextTool = (int)Tool.EmptyStart;
-        private enum MenuPage { Closed, Main, Tools, Progress, Options, RepairAlert, Levels }
+        private enum MenuPage { Closed, Main, Tools, Progress, Levels, Options, RepairAlert }
         private MenuPage _page;
         private int _row;
         private ShipHeadlamp _headlamp;
         private BrokenStation[] _repairStations;
+        private ShowHinweis[] _knowledgePoints;
+        private double _missionStartedAt;
+        private double _lessonStartedAt;
+        private double _roomOpenedAt;
+        private int _elapsedSeconds;
+        private int _repaired;
+        private int _knowledgeFound;
+        private bool _missionComplete;
         private BrokenStation _nearbyRepair;
         private MenuPage _pageBeforeAlert;
         private int _rowBeforeAlert;
         private const float AlertRange = 7f;
         private const float AlertExitRange = 9f;
-        private static readonly string[] MainEntries = { "Werkzeuge", "Spielstand", "Optionen", "Schließen" };
+        private static readonly string[] MainEntries = { "Werkzeuge", "Spielstand", "Level", "Optionen" };
         private static readonly string[] AlertEntries = { "Menü öffnen" };
         private static readonly string[] LevelEntries = {
-            "00  Flugstunde", "01  Subatomar", "02  Atomar", "03  Molekular",
+            "00  Ökosystem", "01  Subatomar", "02  Atomar", "03  Ökosystem",
             "04  Mikroskopisch – Zellulär", "05  Blattgewebe", "06  Makroskopisch", "Zurück"
         };
         private const int CurrentLevelRow = 3;
@@ -52,8 +63,43 @@ namespace Leave {
             Debug.Assert(_instance == null, "Multiple Tools instances detected!");
             _instance = this;
             _headlamp = GetComponentInChildren<ShipHeadlamp>();
-            if (Raumkapsel.VR.Configuration.IsVrActive())
-                _repairStations = FindObjectsByType<BrokenStation>(FindObjectsSortMode.None);
+            if (Raumkapsel.VR.Configuration.IsVrActive()) {
+                _repairStations = FindObjectsByType<BrokenStation>(FindObjectsSortMode.None)
+                    .Where(station => station.isActiveAndEnabled && station.IsRepairable).ToArray();
+                _knowledgePoints = FindObjectsByType<ShowHinweis>(FindObjectsSortMode.None)
+                    .Where(point => point.isActiveAndEnabled && point.IsKnowledgePoint).ToArray();
+                _missionStartedAt = Time.unscaledTimeAsDouble;
+            }
+        }
+
+        private void LateUpdate() {
+            if (Raumkapsel.VR.Configuration.IsVrActive() && !_enteredGame && !_levelRoom.IsOpen)
+                OpenLevelRoom();
+        }
+
+        private bool _enteredGame;
+
+        private void OpenLevelRoom() {
+            CloseMenu(hideInformation: true);
+            _alma.ShowKnowledge(false);
+            _roomOpenedAt = Time.unscaledTimeAsDouble;
+            _levelRoom.Show(level => {
+                _enteredGame = true;
+                if (!_flightLesson.IsActive)
+                    _missionStartedAt += Time.unscaledTimeAsDouble - _roomOpenedAt;
+                SelectLevel(level);
+            });
+        }
+
+        private void SelectLevel(int level) {
+            if (level == 0 && !_flightLesson.IsActive) {
+                _lessonStartedAt = Time.unscaledTimeAsDouble;
+                _nearbyRepair = null;
+                _flightLesson.Begin();
+            } else if (level == CurrentLevelRow && _flightLesson.IsActive) {
+                _flightLesson.End();
+                _missionStartedAt += Time.unscaledTimeAsDouble - _lessonStartedAt;
+            }
         }
 
         private void Update() {
@@ -61,9 +107,13 @@ namespace Leave {
 
             int step = (InputControls.ToolCycleForward() ? 1 : 0) -
                 (InputControls.ToolCycleBackward() ? 1 : 0);
-            if (Raumkapsel.VR.Configuration.IsVrActive())
+            if (Raumkapsel.VR.Configuration.IsVrActive()) {
+                if (_levelRoom.IsOpen)
+                    return;
+                if (!_flightLesson.IsActive)
+                    UpdateMissionProgress();
                 UpdateVrMenu(step);
-            else
+            } else
             {
                 if (step == 0)
                     return;
@@ -79,10 +129,34 @@ namespace Leave {
                 _selection.SelectedButton(null);
         }
 
+        private void UpdateMissionProgress() {
+            if (_missionComplete)
+                return;
+            int repaired = 0;
+            int knowledgeFound = 0;
+            foreach (var station in _repairStations)
+                if (station.IsJoined)
+                    repaired++;
+            foreach (var point in _knowledgePoints)
+                if (point.IsDiscovered)
+                    knowledgeFound++;
+
+            int seconds = (int)(Time.unscaledTimeAsDouble - _missionStartedAt);
+            _missionComplete = _repairStations.Length > 0 && _knowledgePoints.Length > 0 &&
+                repaired == _repairStations.Length && knowledgeFound == _knowledgePoints.Length;
+            bool changed = seconds != _elapsedSeconds || repaired != _repaired || knowledgeFound != _knowledgeFound;
+            _elapsedSeconds = seconds;
+            _repaired = repaired;
+            _knowledgeFound = knowledgeFound;
+            if (_page == MenuPage.Progress && (changed || _missionComplete))
+                RefreshMenu();
+        }
+
         private void UpdateVrMenu(int step) {
             if (_alma == null)
                 return;
-            UpdateRepairAlert();
+            if (!_flightLesson.IsActive)
+                UpdateRepairAlert();
             if (_alma.IsShowingBoostLoad)
                 return;
             bool confirm = Raumkapsel.VR.Input.GetRightTriggerPressed();
@@ -125,28 +199,27 @@ namespace Leave {
                 return;
 
             switch (_page) {
-                case MenuPage.Main when _row < MainEntries.Length - 1:
-                    OpenPage((MenuPage)((int)MenuPage.Tools + _row));
-                    break;
                 case MenuPage.Main:
-                    CloseMenu(hideInformation: true);
+                    var page = (MenuPage)((int)MenuPage.Tools + _row);
+                    OpenPage(page, page == MenuPage.Levels && !_flightLesson.IsActive ? CurrentLevelRow : 0);
                     break;
                 case MenuPage.Tools when _row < ToolChoices.Length:
                     _nextTool = (int)ToolChoices[_row];
                     CloseMenu();
                     break;
                 case MenuPage.Options when _row == 0:
-                    OpenPage(MenuPage.Levels, CurrentLevelRow);
+                    OpenLevelRoom();
                     break;
                 case MenuPage.Options when _headlamp != null && _row == 1:
                     _headlamp.Toggle();
                     RefreshMenu();
                     break;
                 case MenuPage.Levels when _row == LevelEntries.Length - 1:
-                    OpenPage(MenuPage.Options);
+                    OpenPage(MenuPage.Main, (int)MenuPage.Levels - (int)MenuPage.Tools);
                     break;
-                case MenuPage.Levels when _row == CurrentLevelRow:
+                case MenuPage.Levels when LevelRoom.Available(_row):
                     CloseMenu();
+                    SelectLevel(_row);
                     break;
                 case MenuPage.Levels:
                     break;
@@ -199,6 +272,8 @@ namespace Leave {
         private void OpenPage(MenuPage page, int row = 0) {
             _page = page;
             _row = row;
+            if (page == MenuPage.Main)
+                _flightLesson.OnMenuOpened();
             RefreshMenu();
         }
 
@@ -221,33 +296,25 @@ namespace Leave {
                     _alma.ShowMenu("Werkzeuge", null, ToolEntries, _row);
                     break;
                 case MenuPage.Progress:
-                    int total = 0;
-                    int repaired = 0;
-                    foreach (var station in FindObjectsByType<BrokenStation>(FindObjectsSortMode.None)) {
-                        if (!station.IsRepairable)
-                            continue;
-                        total++;
-                        if (station.isFixed())
-                            repaired++;
+                    if (_flightLesson.IsActive) {
+                        _alma.ShowMenu("00 Ökosystem", $"Wissenskugeln   {_flightLesson.Collected} / {_flightLesson.Total}",
+                            new[] { "Zurück" }, _row);
+                        break;
                     }
-                    int knowledgeTotal = 0;
-                    int knowledgeFound = 0;
-                    foreach (var sphere in FindObjectsByType<ShowHinweis>(FindObjectsSortMode.None)) {
-                        if (!sphere.IsKnowledgePoint)
-                            continue;
-                        knowledgeTotal++;
-                        if (sphere.IsDiscovered)
-                            knowledgeFound++;
-                    }
-                    _alma.ShowMenu("Spielstand", $"Bruchstellen   {repaired} / {total}\nWissenskugeln   {knowledgeFound} / {knowledgeTotal}", new[] { "Zurück" }, _row);
+                    string clockLabel = _missionComplete ? "Endzeit" : "Zeit";
+                    _alma.ShowMenu("Spielstand",
+                        $"Bruchstellen   {_repaired} / {_repairStations.Length}\n" +
+                        $"Wissenskugeln   {_knowledgeFound} / {_knowledgePoints.Length}\n" +
+                        $"{clockLabel}   {_elapsedSeconds / 60:00}:{_elapsedSeconds % 60:00}",
+                        new[] { "Zurück" }, _row);
                     break;
                 case MenuPage.Options:
-                    var entries = _headlamp == null ? new[] { "Level", "Zurück" } :
-                        new[] { "Level", _headlamp.IsOn ? "Scheinwerfer ausschalten" : "Scheinwerfer einschalten", "Zurück" };
+                    var entries = _headlamp == null ? new[] { "Hangar", "Zurück" } :
+                        new[] { "Hangar", _headlamp.IsOn ? "Scheinwerfer ausschalten" : "Scheinwerfer einschalten", "Zurück" };
                     _alma.ShowMenu("Optionen", null, entries, _row);
                     break;
                 case MenuPage.Levels:
-                    string status = _row == CurrentLevelRow ? "Aktuelles Level" :
+                    string status = LevelRoom.Available(_row) ? (_flightLesson.IsActive ? "Zurück zu 03 Ökosystem" : "Aktuelles Level") :
                         _row == LevelEntries.Length - 1 ? null : "In Vorbereitung";
                     _alma.ShowMenu("Level", status, LevelEntries, _row);
                     break;

@@ -11,6 +11,13 @@ namespace Weltenzimmer {
         // base shape
         const int COUNT = 32;
         private Vector3[] _shapeCircle = new Vector3[COUNT];
+        private readonly Vector3[] _points = new Vector3[COUNT];
+        private readonly float[] _samples = new float[128];
+        private AudioSource _voiceSource;
+        private LineRenderer _ring;
+        private float _voiceLevel;
+
+        public void FollowVoice(AudioSource source) => _voiceSource = source;
 
         private Vector3 _prevScale; // alma transform
 
@@ -27,7 +34,8 @@ namespace Weltenzimmer {
 
 
         void Start() {
-            GetComponentInChildren<LineRenderer>().positionCount = COUNT;
+            _ring = GetComponentInChildren<LineRenderer>();
+            _ring.positionCount = COUNT;
 
             for (int i = 0; i < COUNT; i++) {
                 float angle = (i / (float)COUNT) * (Mathf.PI * 2);
@@ -41,6 +49,13 @@ namespace Weltenzimmer {
         }
 
         private float _noiseFromAudioVolume() {
+            if (_voiceSource != null && _voiceSource.isPlaying) {
+                _voiceSource.GetOutputData(_samples, 0);
+                float energy = 0f;
+                foreach (float sample in _samples)
+                    energy += sample * sample;
+                return Mathf.Clamp01(0.25f + Mathf.Sqrt(energy / _samples.Length) * 7f);
+            }
             if (_voiceAnimated != null && _voiceAnimated.activeSelf)
             {
                 return 1.0f;
@@ -49,21 +64,11 @@ namespace Weltenzimmer {
             {
                 return 0.0f;
             } 
-            //foreach (AudioSource source in _audioSourceParent.GetComponentsInChildren<AudioSource>())
-            //{
-            //    if (source.isPlaying)
-            //    {
-            //        float[] samples = new float[source.clip.samples * source.clip.channels];
-            //        source.clip.GetData(samples, 0);
-            //        float sampleVol = samples[source.timeSamples];
-            //        return Mathf.Clamp01(Mathf.Abs(samples[source.timeSamples]));
-            //    }
-            //}
         }
 
         void Update() {
             // new array for current positions
-            Vector3[] points = new Vector3[_shapeCircle.Length];
+            Vector3[] points = _points;
             for (int i = 0; i < points.Length; i++)
                 points[i] = _shapeCircle[i];
 
@@ -94,18 +99,19 @@ namespace Weltenzimmer {
 
             // add noise
             float at = Time.time * _noiseFreq;
-            float noiseAmount = _noiseAmount * _noiseFromAudioVolume();
+            _voiceLevel = Mathf.Lerp(_voiceLevel, _noiseFromAudioVolume(), 1f - Mathf.Exp(-20f * Time.deltaTime));
+            float noiseAmount = _noiseAmount * _voiceLevel;
             for (int i = 0; i < points.Length; i++) {
                 Vector3 p = points[i] * _noiseSize;
                 Vector3 noise = new Vector3(Mathf.PerlinNoise(p.x, p.y + at), Mathf.PerlinNoise(p.x, p.y + at + 50.0f), Mathf.PerlinNoise(p.x + at, p.y)) - new Vector3(0.5f, 0.5f, 0.5f);
-                points[i] = points[i] + (noise * noiseAmount);
+                points[i] = points[i] * (1f + 0.13f * _voiceLevel) + noise * noiseAmount;
             }
 
             _applyPointsToLines(points);
         }
 
         private void _applyPointsToLines(Vector3[] points) {
-            GetComponentInChildren<LineRenderer>().SetPositions(points);
+            (_ring != null ? _ring : GetComponentInChildren<LineRenderer>()).SetPositions(points);
         }
 
         [ContextMenu("Set Circle Shape")]
